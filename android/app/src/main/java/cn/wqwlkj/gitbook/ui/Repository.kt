@@ -471,12 +471,17 @@ private fun CommitsContent(project: Project, onPush: (Route) -> Unit) {
     var failure by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var branch by remember { mutableStateOf(RepoSession.commitBranches[project.id] ?: "") }
+    androidx.compose.runtime.SideEffect { RepoSession.commitBranches[project.id] = branch }
+    var branchNames by remember { mutableStateOf<List<String>>(emptyList()) }
+    var branchMenu by remember { mutableStateOf(false) }
 
     suspend fun loadCommits() {
         failure = null
         loading = true
         try {
-            values = GitHub.shared.get<List<Commit>>("repos/${project.fullName}/commits")
+            val query = if (branch.isEmpty()) emptyMap() else mapOf("sha" to branch)
+            values = GitHub.shared.get<List<Commit>>("repos/${project.fullName}/commits", query)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -486,7 +491,12 @@ private fun CommitsContent(project: Project, onPush: (Route) -> Unit) {
         }
     }
 
-    LaunchedEffect(Unit) { loadCommits() }
+    LaunchedEffect(branch) { loadCommits() }
+    LaunchedEffect(Unit) {
+        if (branchNames.isEmpty()) {
+            branchNames = runCatching { GitHub.shared.branches(project.fullName) }.getOrDefault(emptyList())
+        }
+    }
 
     RefreshBox(
         onRefresh = { loadCommits() },
@@ -494,10 +504,52 @@ private fun CommitsContent(project: Project, onPush: (Route) -> Unit) {
     ) {
         LazyColumn(Modifier.fillMaxSize().background(mist), contentPadding = PaddingValues(15.dp)) {
             item {
-                Text(
-                    "最近提交", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = secondaryText,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                ) {
+                    Text(
+                        "最近提交", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = secondaryText,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Box {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable(enabled = branchNames.size > 1) { branchMenu = true }
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                "⑂ ${branch.ifEmpty { project.defaultBranch ?: "HEAD" }}",
+                                fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                            )
+                            if (branchNames.size > 1) Text("▾", fontSize = 10.sp, color = secondaryText)
+                        }
+                        androidx.compose.material3.DropdownMenu(
+                            expanded = branchMenu,
+                            onDismissRequest = { branchMenu = false },
+                        ) {
+                            branchNames.forEach { name ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            if (name == branch) Icon(
+                                                Icons.Filled.Check, null, tint = pop, modifier = Modifier.size(14.dp),
+                                            ) else Spacer(Modifier.width(14.dp))
+                                            Text(name, fontSize = 13.sp, maxLines = 1)
+                                        }
+                                    },
+                                    onClick = { branchMenu = false; branch = name },
+                                )
+                            }
+                        }
+                    }
+                }
             }
             if (loading) item {
                 Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -627,6 +679,8 @@ object RepoSession {
     val modes = androidx.compose.runtime.mutableStateMapOf<String, String>()
     /** repoId → 当前分支 */
     val branches = androidx.compose.runtime.mutableStateMapOf<String, String>()
+    /** repoId → 动态页当前分支 */
+    val commitBranches = androidx.compose.runtime.mutableStateMapOf<String, String>()
     /** "repoId:path" → 文件列表首个可见项 */
     val scrolls = androidx.compose.runtime.mutableStateMapOf<String, Int>()
 }
