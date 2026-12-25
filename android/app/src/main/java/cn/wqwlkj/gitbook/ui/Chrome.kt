@@ -498,10 +498,7 @@ fun TranslateAction(box: TranslationBox, pieces: () -> List<String>) {
             .filter { it.isNotBlank() && it !in box.map }
             .filter { cn.wqwlkj.gitbook.data.Translation.needsTranslate(it) }
             .distinct()
-        if (targets.isEmpty()) {
-            android.widget.Toast.makeText(context, "内容已经是中文", android.widget.Toast.LENGTH_SHORT).show()
-            return
-        }
+        if (targets.isEmpty()) return
         box.busy = true
         box.failed = false
         scope.launch {
