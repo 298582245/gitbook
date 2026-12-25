@@ -1,0 +1,112 @@
+package cn.wqwlkj.gitbook.data
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import java.io.File
+
+/** 通知关注目标：仓库（关注新动态）或议题（关注新评论），持久化到本机。 */
+object WatchStore {
+
+    @Serializable
+    data class Watch(
+        val kind: String,           // "repo" / "issue"
+        val repoFull: String,       // owner/repo
+        val number: Int = 0,        // 议题编号（仅 issue）
+        val title: String = "",     // 展示用
+        val known: Int = 0,         // 议题：已通知的评论数
+        val lastEvent: String = "", // 仓库：已见过的最新事件 id
+        val lastCommit: String = "", // 仓库：已见过的最新提交 sha（动态通知）
+    )
+
+    val items = MutableStateFlow<List<Watch>>(emptyList())
+
+    private val file = File(App.context.filesDir, "watches.json")
+
+    init {
+        val loaded = runCatching {
+            if (file.exists()) AppJson.decodeFromString<List<Watch>>(file.readText()) else emptyList()
+        }.getOrNull() ?: emptyList()
+        items.value = loaded
+    }
+
+    private fun persist() = runCatching { file.writeText(AppJson.encodeToString(items.value)) }
+
+    fun has(repoFull: String, number: Int = 0): Boolean =
+        items.value.any { it.repoFull == repoFull && it.number == number }
+
+    fun get(repoFull: String, number: Int = 0): Watch? =
+        items.value.firstOrNull { it.repoFull == repoFull && it.number == number }
+
+    /** 开关仓库/议题通知，返回新状态。known/lastEvent 作为初始基线，首轮不轰炸。 */
+    fun toggle(repoFull: String, number: Int = 0, title: String = "", known: Int = 0, lastEvent: String = ""): Boolean {
+        val existing = get(repoFull, number)
+        if (existing != null) {
+            items.value = items.value.filterNot { it.repoFull == repoFull && it.number == number }
+            persist()
+            return false
+        }
+        items.value = items.value + Watch(
+            kind = if (number == 0) "repo" else "issue",
+            repoFull = repoFull, number = number, title = title,
+            known = known, lastEvent = lastEvent,
+        )
+        persist()
+        return true
+    }
+
+    fun update(watch: Watch) {
+        items.value = items.value.map { if (it.repoFull == watch.repoFull && it.number == watch.number) watch else it }
+        persist()
+    }
+}
+
+/** 通知记录：后台推送过的通知留底（系统通知栏清掉也能在「我的 → 通知记录」里看）。 */
+object NotifyLog {
+
+    @Serializable
+    data class Entry(
+        val key: String,
+        val repoFull: String,   // 跳转目标 owner/repo
+        val number: Int = 0,    // >0 = 议题（含 PR），0 = 仓库级
+        val title: String,
+        val text: String,
+        val time: Long,
+        val read: Boolean = false,
+    )
+
+    val entries = MutableStateFlow<List<Entry>>(emptyList())
+
+    private val file = File(App.context.filesDir, "notify_log.json")
+
+    init {
+        val loaded = runCatching {
+            if (file.exists()) AppJson.decodeFromString<List<Entry>>(file.readText()) else emptyList()
+        }.getOrNull() ?: emptyList()
+        entries.value = loaded
+    }
+
+    private fun persist() = runCatching { file.writeText(AppJson.encodeToString(entries.value)) }
+
+    fun record(key: String, repoFull: String, number: Int, title: String, text: String) {
+        if (entries.value.any { it.key == key }) return
+        val list = (entries.value + Entry(key, repoFull, number, title, text, System.currentTimeMillis()))
+            .sortedByDescending { it.time }
+            .take(100)
+        entries.value = list
+        persist()
+    }
+
+    fun markRead(key: String) {
+        if (entries.value.none { it.key == key && !it.read }) return
+        entries.value = entries.value.map { if (it.key == key) it.copy(read = true) else it }
+        persist()
+    }
+
+    fun markAllRead() {
+        entries.value = entries.value.map { it.copy(read = true) }
+        persist()
+    }
+
+    val unreadCount: Int get() = entries.value.count { !it.read }
+}

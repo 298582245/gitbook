@@ -1,0 +1,340 @@
+package cn.wqwlkj.gitbook.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import cn.wqwlkj.gitbook.data.Comment
+import cn.wqwlkj.gitbook.data.GitHub
+import cn.wqwlkj.gitbook.data.Issue
+import cn.wqwlkj.gitbook.data.Library
+import cn.wqwlkj.gitbook.data.Project
+import cn.wqwlkj.gitbook.data.trimmed
+import cn.wqwlkj.gitbook.data.userMessage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** 项目讨论区，对应 Discussion.swift 的 Discussion（GitHub Issues 列表）。 */
+@Composable
+fun Discussion(project: Project, onPush: (Route) -> Unit, openWeb: (String) -> Unit) {
+    var issues by remember { mutableStateOf<List<Issue>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var failure by remember { mutableStateOf<String?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+    var revision by remember { mutableIntStateOf(0) }
+    val hasIssues = project.hasIssues != false
+
+    LaunchedEffect(project.id, revision) {
+        if (!hasIssues) return@LaunchedEffect
+        loading = true
+        failure = null
+        try {
+            val page = GitHub.shared.get<List<Issue>>(
+                "repos/${project.fullName}/issues",
+                mapOf("sort" to "updated", "state" to "open"),
+            )
+            issues = page.filter { it.pull_request == null }
+        } catch (e: Exception) {
+            failure = e.userMessage
+        }
+        loading = false
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("项目讨论", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text("GitHub Issues", fontSize = 12.sp, color = secondaryText)
+            Spacer(Modifier.weight(1f))
+            if (hasIssues) {
+                Text(
+                    "↻", fontSize = 17.sp, color = secondaryText,
+                    modifier = Modifier.clickable(enabled = !loading) { revision += 1 },
+                )
+            }
+        }
+        when {
+            !hasIssues -> Text("此仓库未开启 Issues。", fontSize = 14.sp, color = secondaryText)
+            loading -> Box(Modifier.fillMaxWidth().padding(14.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+            }
+            failure != null -> ErrorLine(failure!!) { revision += 1 }
+            issues.isEmpty() -> Text("最近没有开放的议题。", fontSize = 14.sp, color = secondaryText)
+            else -> {
+                issues.take(if (expanded) 30 else 4).forEach { issue ->
+                    Column(
+                        Modifier.fillMaxWidth().clickable { onPush(Route.Thread(project, issue)) },
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Text(issue.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Text("○", fontSize = 12.sp, color = Color(0xFF34C759))
+                            Text(
+                                "#${issue.number}  ·  ${issue.user?.login ?: "GitHub"}",
+                                fontSize = 12.sp, color = secondaryText,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text("💬 ${issue.comments}", fontSize = 12.sp, color = secondaryText)
+                        }
+                    }
+                    HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                }
+                if (issues.size > 4) {
+                    Text(
+                        if (expanded) "收起议题" else "展开更多议题",
+                        fontSize = 14.sp, color = ink,
+                        modifier = Modifier.clickable { expanded = !expanded },
+                    )
+                }
+            }
+        }
+        if (hasIssues) {
+            Text(
+                "前往 GitHub 查看全部议题 ↗", fontSize = 12.sp, color = Color(0xFF007AFF),
+                modifier = Modifier.clickable { openWeb("${project.web}/issues") },
+            )
+        }
+    }
+}
+
+/** 议题详情与回复，对应 Discussion.swift 的 ThreadPage。 */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun ThreadScreen(
+    project: Project,
+    issue: Issue,
+    onBack: () -> Unit,
+    onTodo: (String) -> Unit,
+    openWeb: (String) -> Unit,
+    onNeedLogin: () -> Unit = {},
+) {
+    val data by Library.shared.data.collectAsState()
+    val scope = rememberCoroutineScope()
+    // 通知跳转传入的是合成 Issue（只有编号）；进来后拉取真实议题补全标题/正文/作者
+    var live by remember { mutableStateOf(issue) }
+    var replies by remember { mutableStateOf<List<Comment>>(emptyList()) }
+    var draft by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var sendError by remember { mutableStateOf<String?>(null) }
+    var page by remember { mutableIntStateOf(1) }
+    var more by remember { mutableStateOf(false) }
+
+    suspend fun loadNow(requested: Int, refresh: Boolean = false) {
+        if (loading) return
+        loading = true
+        loadError = null
+        try {
+            val batch = GitHub.shared.get<List<Comment>>(
+                "repos/${project.fullName}/issues/${issue.number}/comments",
+                mapOf("page" to requested.toString()),
+            )
+            val seen = mutableSetOf<Long>()
+            replies = ((if (refresh) emptyList() else replies) + batch).filter { seen.add(it.id) }
+            more = batch.size == 30
+            page = requested + 1
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.e("GitBookNet", "加载议题评论失败", e)
+            loadError = e.userMessage
+        } finally {
+            loading = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        loadNow(1)
+        runCatching {
+            live = GitHub.shared.get<Issue>("repos/${project.fullName}/issues/${issue.number}")
+        }
+    }
+
+    fun send() {
+        sending = true
+        sendError = null
+        scope.launch {
+            try {
+                val comment = GitHub.shared.reply(draft.trimmed, issue, project)
+                if (replies.none { it.id == comment.id }) replies = replies + comment
+                draft = ""
+            } catch (e: Exception) {
+                sendError = e.userMessage + " 请核对议题后再试，避免重复发送。"
+            }
+            sending = false
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(paper)) {
+        TitleBar("#${issue.number}", onBack = onBack, trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                WatchBell(project.fullName, issue.number, title = live.title, known = live.comments)
+                TranslateAction {
+                    buildString {
+                        append(live.title).append("\n\n")
+                        append(live.body ?: "")
+                        replies.forEach { append("\n\n——\n\n").append(it.text) }
+                    }
+                }
+            }
+        })
+        RefreshBox(
+            onRefresh = {
+                while (loading) kotlinx.coroutines.delay(80)
+                loadNow(1, refresh = true)
+            },
+            modifier = Modifier.weight(1f),
+        ) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(17.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                item { Text(live.title, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                item {
+                    live.user?.let {
+                        Text(it.login, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = secondaryText)
+                    }
+                }
+                item {
+                    androidx.compose.foundation.text.selection.SelectionContainer {
+                        Text((live.body ?: "").take(14000), fontSize = 14.sp, lineHeight = 20.sp)
+                    }
+                }
+                item {
+                    Text(
+                        "在 GitHub 打开 ↗", fontSize = 12.sp, color = Color(0xFF007AFF),
+                        modifier = Modifier.clickable { openWeb(live.htmlUrl) },
+                    )
+                }
+                item { HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp) }
+                item { Text("评论", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+                items(replies.size) { index ->
+                    val reply = replies[index]
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(
+                                Modifier.size(26.dp).clip(CircleShape).background(mist),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Picture(reply.user?.avatar, Modifier.fillMaxSize(), limit = 80)
+                            }
+                            Text(reply.user?.login ?: "GitHub", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                (reply.createdAt ?: "").take(10), fontSize = 12.sp, color = secondaryText,
+                                modifier = Modifier.clickable { reply.htmlUrl?.let { openWeb(it) } },
+                            )
+                        }
+                        androidx.compose.foundation.text.selection.SelectionContainer {
+                            Text(reply.text, fontSize = 14.sp, lineHeight = 20.sp)
+                        }
+                        HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                    }
+                }
+                when {
+                    loading -> item {
+                        Box(Modifier.fillMaxWidth().padding(10.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        }
+                    }
+                    loadError != null -> item { ErrorLine(loadError!!) { scope.launch { loadNow(page) } } }
+                    more -> item {
+                        Text(
+                            "加载更多评论", fontSize = 14.sp, color = pop,
+                            modifier = Modifier.clickable { scope.launch { loadNow(page) } }.padding(6.dp),
+                        )
+                    }
+                    replies.isEmpty() -> item { Text("还没有评论", fontSize = 14.sp, color = secondaryText) }
+                }
+            }
+        }
+        HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+        when {
+            live.locked || project.archived == true -> Text(
+                "议题已锁定或仓库已归档", fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().padding(14.dp), textAlign = TextAlign.Center,
+            )
+            data.account == null -> Text(
+                "连接 GitHub 后发表评论", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = pop,
+                modifier = Modifier.fillMaxWidth().clickable { onNeedLogin() }.padding(14.dp),
+                textAlign = TextAlign.Center,
+            )
+            else -> Column {
+                sendError?.let {
+                    Text(it, fontSize = 12.sp, color = pop, modifier = Modifier.padding(horizontal = 14.dp))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(12.dp)) {
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        placeholder = { Text("公开回复议题…", fontSize = 14.sp) },
+                        modifier = Modifier.weight(1f),
+                        maxLines = 4,
+                    )
+                    Text(
+                        "发送", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        color = if (draft.trimmed.isEmpty() || sending || more || loading) secondaryText else pop,
+                        modifier = Modifier
+                            .clickable(
+                                enabled = draft.trimmed.isNotEmpty() && !sending && !more && !loading,
+                            ) { confirm = true }
+                            .padding(horizontal = 12.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = {
+                Text("以 @${data.account?.login ?: ""} 的身份公开回复 ${project.fullName} #${issue.number}？")
+            },
+            confirmButton = {
+                TextButton(onClick = { confirm = false; send() }) { Text("发布到 GitHub") }
+            },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("取消") } },
+        )
+    }
+}

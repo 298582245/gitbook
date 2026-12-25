@@ -1,0 +1,316 @@
+package cn.wqwlkj.gitbook.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import cn.wqwlkj.gitbook.data.Project
+
+/** README 解析，对应 Repository.swift 的 Readme 枚举。 */
+object Readme {
+
+    /** 从 README 原文提取预览图（最多 6 张），过滤徽章/logo 等。 */
+    fun previewImages(text: String, project: Project): List<String> {
+        val base = "https://raw.githubusercontent.com/${project.fullName}/${project.defaultBranch ?: "HEAD"}/"
+        val candidates = Regex("!\\[[^\\]]*\\]\\(([^)\\n]+)\\)|<img[^>]*?src=[\"']([^\"']+)[\"']")
+            .findAll(text)
+        val blocked = listOf(
+            "badge", "shield", "logo", "icon", "sponsor", "discord", "workflow", "opencollective", ".svg", "avatar", "telegram",
+        )
+        val urls = mutableListOf<String>()
+        for (match in candidates) {
+            val raw0 = (match.groupValues[1].ifEmpty { match.groupValues[2] }).trim()
+            if (raw0.isEmpty()) continue
+            var raw = raw0
+            if (raw.startsWith("https://github.com/") && raw.contains("/blob/")) {
+                raw = raw.replace("https://github.com/", "https://raw.githubusercontent.com/").replace("/blob/", "/")
+            }
+            val lower = raw.lowercase()
+            if (blocked.any { lower.contains(it) }) continue
+            val resolved = runCatching { java.net.URL(java.net.URL(base), raw) }.getOrNull() ?: continue
+            if (!resolved.protocol.equals("https", ignoreCase = true)) continue
+            val host = resolved.host?.lowercase() ?: continue
+            if (host != "github.com" && !host.endsWith(".githubusercontent.com")) continue
+            val ext = raw.substringAfterLast('.', "").lowercase()
+            if (ext !in listOf("png", "jpeg", "jpg", "gif", "webp") && !lower.contains("/assets/")) continue
+            if (!urls.contains(resolved.toString())) urls.add(resolved.toString())
+            if (urls.size == 6) break
+        }
+        return urls
+    }
+
+    /** 纯文本化（供摘要等场景）：去掉 HTML 标签与图片标记，收敛空行。 */
+    fun render(text: String): String =
+        text.replace(Regex("<[^>\\n]+>"), "")
+            .replace(Regex("!\\[[^\\]]*\\]\\([^\\n)]*\\)"), "")
+            .replace(Regex("\n{3,}"), "\n\n")
+            .trim()
+}
+
+/** 「阅读」模式的 Markdown 块。 */
+private sealed interface Block {
+    data class Heading(val level: Int, val text: String) : Block
+    data class Paragraph(val text: String) : Block
+    data class Code(val lines: List<String>) : Block
+    data class Quote(val text: String) : Block
+    data class ListItems(val ordered: Boolean, val items: List<String>) : Block
+    data object Rule : Block
+}
+
+private val headingRe = Regex("^(#{1,6})\\s+(.*)$")
+private val bulletRe = Regex("^([-*+]|\\d{1,3}\\.)\\s+")
+private val ruleRe = Regex("^(-{3,}|\\*{3,}|_{3,})$")
+private val inlineRe = Regex(
+    "(\\*\\*|__)([^*_\\n]+?)\\1" +      // **粗体** / __粗体__
+        "|(?<!\\*)\\*([^*\\n]+?)\\*(?!\\*)" + // *斜体*
+        "|`([^`\\n]+?)`" +                  // `行内代码`
+        "|\\[([^\\]\\n]+?)\\]\\(([^)\\s]+?)\\)", // [文本](链接)
+)
+
+/** 行级解析：HTML 标签与图片剔除后，切成标题/段落/代码块/引用/列表/分隔线。 */
+private fun parse(raw: String): List<Block> {
+    val cleaned = raw
+        .replace(Regex("<[^>\\n]+>"), "")
+        .replace(Regex("!\\[[^\\]]*\\]\\([^\\n)]*\\)"), "")
+    val blocks = mutableListOf<Block>()
+    val lines = cleaned.lines()
+    var i = 0
+    while (i < lines.size) {
+        val t = lines[i].trim()
+        when {
+            t.isEmpty() -> i += 1
+
+            t.startsWith("```") -> {
+                i += 1
+                val code = mutableListOf<String>()
+                while (i < lines.size && !lines[i].trim().startsWith("```")) {
+                    code.add(lines[i])
+                    i += 1
+                }
+                if (i < lines.size) i += 1
+                if (code.isNotEmpty()) blocks.add(Block.Code(code))
+            }
+
+            t.startsWith("#") && headingRe.matches(t) -> {
+                val m = headingRe.find(t)!!
+                blocks.add(Block.Heading(m.groupValues[1].length, m.groupValues[2].trim()))
+                i += 1
+            }
+
+            t.startsWith(">") -> {
+                val quote = mutableListOf<String>()
+                while (i < lines.size && lines[i].trim().startsWith(">")) {
+                    quote.add(lines[i].trim().removePrefix(">").trim())
+                    i += 1
+                }
+                blocks.add(Block.Quote(quote.filter { it.isNotEmpty() }.joinToString("\n")))
+            }
+
+            ruleRe.matches(t) -> {
+                blocks.add(Block.Rule)
+                i += 1
+            }
+
+            bulletRe.containsMatchIn(t) -> {
+                val ordered = t.first().isDigit()
+                val items = mutableListOf<String>()
+                while (i < lines.size) {
+                    val l = lines[i].trim()
+                    val isItem = bulletRe.containsMatchIn(l) && (l.first().isDigit()) == ordered
+                    when {
+                        l.isEmpty() -> break
+                        isItem -> {
+                            items.add(l.substring(bulletRe.find(l)!!.value.length).trim())
+                            i += 1
+                        }
+                        // 列表项的续行（缩进或普通文本）并入上一项
+                        items.isNotEmpty() && !l.startsWith("#") && !l.startsWith("```") &&
+                            !l.startsWith(">") && !ruleRe.matches(l) -> {
+                            items[items.lastIndex] += " " + l
+                            i += 1
+                        }
+                        else -> break
+                    }
+                }
+                if (items.isNotEmpty()) blocks.add(Block.ListItems(ordered, items))
+            }
+
+            else -> {
+                val para = mutableListOf<String>()
+                while (i < lines.size) {
+                    val l = lines[i].trim()
+                    if (l.isEmpty() || l.startsWith("#") || l.startsWith("```") || l.startsWith(">") ||
+                        ruleRe.matches(l) || bulletRe.containsMatchIn(l)
+                    ) break
+                    para.add(l)
+                    i += 1
+                }
+                if (para.isNotEmpty()) blocks.add(Block.Paragraph(para.joinToString("\n")))
+            }
+        }
+    }
+    return blocks
+}
+
+/** 内联样式：粗体/斜体/行内代码/链接（链接用注解标记，点击经 BrowserOpener 打开）。 */
+private fun annotate(text: String, linkColor: Color): AnnotatedString = buildAnnotatedString {
+    var last = 0
+    for (m in inlineRe.findAll(text)) {
+        append(text.substring(last, m.range.first))
+        val g = m.groupValues
+        when {
+            g[2].isNotEmpty() -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(g[2]) }
+            g[3].isNotEmpty() -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(g[3]) }
+            g[5].isNotEmpty() -> withStyle(
+                SpanStyle(fontFamily = FontFamily.Monospace, background = Color(0x12000000)),
+            ) { append(g[5]) }
+            g[6].isNotEmpty() -> {
+                pushStringAnnotation("URL", g[7])
+                withStyle(
+                    SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline),
+                ) { append(g[6]) }
+                pop()
+            }
+        }
+        last = m.range.last + 1
+    }
+    if (last < text.length) append(text.substring(last))
+}
+
+/** 「阅读」模式的 README 正文渲染。 */
+@Composable
+fun MarkdownBody(text: String, onLink: (String) -> Unit) {
+    val blocks = remember(text) { parse(text) }
+    Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        blocks.forEach { block ->
+            when (block) {
+                is Block.Heading -> Text(
+                    annotate(block.text, Color(0xFF007AFF)),
+                    fontSize = when (block.level) {
+                        1 -> 22.sp
+                        2 -> 19.sp
+                        3 -> 17.sp
+                        else -> 15.sp
+                    },
+                    fontWeight = if (block.level <= 2) FontWeight.Bold else FontWeight.SemiBold,
+                    lineHeight = (when (block.level) {
+                        1 -> 29
+                        2 -> 26
+                        else -> 22
+                    }).sp,
+                    modifier = Modifier.padding(top = if (block.level <= 2) 6.dp else 0.dp),
+                )
+                is Block.Paragraph -> LinkText(
+                    annotate(block.text, Color(0xFF007AFF)),
+                    fontSize = 15.sp, lineHeight = 23.sp,
+                    onLink = onLink,
+                )
+                is Block.Code -> Text(
+                    block.lines.joinToString("\n"),
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(mist)
+                        .padding(horizontal = 13.dp, vertical = 11.dp),
+                )
+                is Block.Quote -> Row {
+                    Box(
+                        Modifier
+                            .width(3.dp)
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(Color.Black.copy(alpha = 0.18f)),
+                    )
+                    LinkText(
+                        annotate(block.text, Color(0xFF007AFF)),
+                        fontSize = 14.sp, lineHeight = 21.sp,
+                        color = secondaryText,
+                        onLink = onLink,
+                        modifier = Modifier.padding(start = 10.dp),
+                    )
+                }
+                is Block.ListItems -> Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    block.items.forEachIndexed { index, item ->
+                        Row {
+                            Text(
+                                if (block.ordered) "${index + 1}. " else "• ",
+                                fontSize = 15.sp,
+                                fontWeight = if (block.ordered) FontWeight.SemiBold else FontWeight.Medium,
+                                color = secondaryText,
+                            )
+                            LinkText(
+                                annotate(item, Color(0xFF007AFF)),
+                                fontSize = 15.sp, lineHeight = 23.sp,
+                                onLink = onLink,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+                Block.Rule -> HorizontalDivider(color = Color.Black.copy(alpha = 0.1f))
+            }
+        }
+    }
+}
+
+/** 带链接点击的文本：点击命中 URL 注解时回调（走统一的浏览器选择逻辑）。 */
+@Composable
+private fun LinkText(
+    text: AnnotatedString,
+    fontSize: androidx.compose.ui.unit.TextUnit,
+    lineHeight: androidx.compose.ui.unit.TextUnit,
+    onLink: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+) {
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        text,
+        fontSize = fontSize,
+        lineHeight = lineHeight,
+        color = color,
+        onTextLayout = { layout = it },
+        modifier = modifier.pointerInput(text) {
+            detectTapGestures { pos ->
+                layout?.let { l ->
+                    val offset = l.getOffsetForPosition(pos)
+                    l.layoutInput.text.getStringAnnotations("URL", offset, offset)
+                        .firstOrNull()?.item?.let(onLink)
+                }
+            }
+        },
+    )
+}

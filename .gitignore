@@ -1,0 +1,45 @@
+# Android 构建产物与本地配置
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.apk
+
+# IDE / 系统
+.idea/
+*.iml
+.DS_Store
+*.log
+
+# 本地工作区数据与图标素材
+/.workbuddy/
+/图标素材/
+
+# iOS 原工程的本地产物
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcresult/
+*.xcarchive/
+*.dSYM/
+*.ipa
+
+# 密钥与凭据
+.env
+.env.*
+*.xcconfig
+*.local
+*.dat
+GitBookOAuthClientID.txt
+*.p8
+*.pem
+*.cer
+*.key
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+*.keychain*
+*.secrets
