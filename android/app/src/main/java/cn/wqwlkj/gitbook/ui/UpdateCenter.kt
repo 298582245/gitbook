@@ -1,0 +1,194 @@
+package cn.wqwlkj.gitbook.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import cn.wqwlkj.gitbook.data.AppJson
+import cn.wqwlkj.gitbook.data.DownloadCenter
+import cn.wqwlkj.gitbook.data.GitHub
+import cn.wqwlkj.gitbook.data.Release
+import cn.wqwlkj.gitbook.data.Updater
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/** 仓库根目录 update.json：低于 minVersionCode 的安装必须强制更新。 */
+@kotlinx.serialization.Serializable
+data class UpdatePolicy(val minVersionCode: Int = 0, val forceNotes: String? = null)
+
+@kotlinx.serialization.Serializable
+private data class GhFile(val content: String? = null)
+
+/**
+ * 更新检查全局状态：启动自动检查 + 设置页手动检查共用同一弹窗。
+ * 当前 versionCode 低于 update.json 的 minVersionCode 时弹不可关闭的强制更新。
+ */
+object AppUpdate {
+    var visible by mutableStateOf(false)
+    var force by mutableStateOf(false)
+    var checking by mutableStateOf(false)
+    var release by mutableStateOf<Release?>(null)
+    var notice by mutableStateOf<String?>(null)
+    var taskKey by mutableStateOf<String?>(null)
+    var forceNotes by mutableStateOf<String?>(null)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** 启动自动检查：静默执行，只有发现新版本或触发强制更新才弹窗。 */
+    fun autoCheck() {
+        scope.launch { run(manual = false) }
+    }
+
+    /** 设置页手动检查：弹窗内展示检查中 / 已是最新等反馈。 */
+    fun manualCheck() {
+        visible = true
+        scope.launch { run(manual = true) }
+    }
+
+    private suspend fun run(manual: Boolean) {
+        checking = true
+        notice = null
+        if (manual) release = null
+        // 策略文件拉取失败时按无强制更新处理，不阻塞正常使用
+        val policy = runCatching {
+            val file = GitHub.shared.get<GhFile>("repos/${Updater.REPO}/contents/update.json")
+            val json = android.util.Base64.decode(
+                file.content.orEmpty().replace("\n", ""),
+                android.util.Base64.DEFAULT,
+            ).decodeToString()
+            AppJson.decodeFromString<UpdatePolicy>(json)
+        }.getOrNull()
+        val minCode = policy?.minVersionCode ?: 0
+        forceNotes = policy?.forceNotes
+        val r = Updater.latest()
+        release = r
+        checking = false
+        if (r == null) {
+            // 强制更新场景下网络失败也要给出可操作的弹窗
+            if (Updater.currentVersionCode() < minCode) {
+                force = true
+                visible = true
+            } else if (manual) {
+                notice = "检查失败，请确认网络后重试。"
+            }
+            return
+        }
+        force = Updater.currentVersionCode() < minCode
+        if (force) {
+            visible = true
+        } else if (Updater.isNewer(r.tagName)) {
+            visible = true
+        } else if (manual) {
+            notice = "已是最新版本（v${Updater.currentVersion()}）。"
+        }
+    }
+}
+
+/** 更新弹窗：非强制时可关闭、可后台下载；强制更新时只能下载/安装/重试。 */
+@Composable
+fun UpdateDialog() {
+    if (!AppUpdate.visible) return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val force = AppUpdate.force
+    val release = AppUpdate.release
+    val task = AppUpdate.taskKey?.let { key ->
+        DownloadCenter.tasks.collectAsState().value.firstOrNull { it.key == key }
+    }
+    AlertDialog(
+        onDismissRequest = {
+            if (!force && task?.state != DownloadCenter.State.RUNNING) AppUpdate.visible = false
+        },
+        title = {
+            Text(
+                if (force) "需要更新后才能继续使用"
+                else release?.let { "发现新版本 ${it.tagName}" } ?: "检查更新",
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (force) {
+                    Text(
+                        AppUpdate.forceNotes ?: "当前版本过低，必须更新到最新版才能继续使用。",
+                        fontSize = 14.sp,
+                    )
+                }
+                if (AppUpdate.checking) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Text("  正在检查…", fontSize = 13.sp, color = secondaryText)
+                    }
+                }
+                release?.body?.take(500)?.let {
+                    Text(it, fontSize = 12.sp, color = secondaryText, lineHeight = 17.sp)
+                }
+                AppUpdate.notice?.let { Text(it, fontSize = 13.sp) }
+                task?.let { t ->
+                    when (t.state) {
+                        DownloadCenter.State.RUNNING -> Text(
+                            "下载中 ${(t.downloaded * 100 / maxOf(t.total, 1))}% · " +
+                                DownloadCenter.bytesText(t.speed) + "/s",
+                            fontSize = 13.sp, color = secondaryText,
+                        )
+                        DownloadCenter.State.DONE -> Text(
+                            "下载完成：${t.title}", fontSize = 13.sp, color = pop,
+                        )
+                        DownloadCenter.State.FAILED -> Text(
+                            "下载失败：${t.error}", fontSize = 13.sp, color = pop,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            when {
+                task?.state == DownloadCenter.State.DONE -> TextButton(
+                    onClick = {
+                        val t = task
+                        if (t != null) {
+                            val uri = Updater.downloadedApkUri(t.title)
+                            if (uri == null || !Updater.install(context, uri))
+                                AppUpdate.notice = "无法启动安装，请到「下载 → GitBook」手动安装 APK。"
+                        }
+                    },
+                ) { Text("立即安装", color = pop) }
+                task?.state == DownloadCenter.State.RUNNING -> TextButton(
+                    onClick = { AppUpdate.visible = false },
+                    enabled = !force,
+                ) { Text("后台下载") }
+                release != null -> TextButton(
+                    onClick = {
+                        val asset = release?.let { Updater.apkAsset(it) }
+                        if (asset == null) {
+                            AppUpdate.notice = "该 Release 没有 APK 附件，请到 GitHub 手动下载。"
+                        } else {
+                            Updater.download(asset)
+                            AppUpdate.taskKey = "asset:${Updater.REPO.lowercase()}:${asset.name}"
+                        }
+                    },
+                ) { Text("下载更新", color = pop) }
+                force -> TextButton(onClick = { AppUpdate.manualCheck() }) { Text("重试") }
+                else -> TextButton(onClick = { AppUpdate.visible = false }) { Text("关闭") }
+            }
+        },
+        dismissButton = {
+            if (task?.state == DownloadCenter.State.FAILED) {
+                TextButton(onClick = { task?.let { DownloadCenter.retry(it) } }) { Text("重试") }
+            }
+        },
+    )
+}

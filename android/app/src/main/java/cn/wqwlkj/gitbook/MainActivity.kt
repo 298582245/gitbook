@@ -75,7 +75,9 @@ import cn.wqwlkj.gitbook.ui.NotificationsScreen
 import cn.wqwlkj.gitbook.ui.WatchListScreen
 import cn.wqwlkj.gitbook.ui.ExploreScreen
 import cn.wqwlkj.gitbook.ui.FollowingScreen
+import cn.wqwlkj.gitbook.ui.AppUpdate
 import cn.wqwlkj.gitbook.ui.GitBookTheme
+import cn.wqwlkj.gitbook.ui.UpdateDialog
 import cn.wqwlkj.gitbook.ui.ImportProjectSheet
 import cn.wqwlkj.gitbook.ui.InterestsScreen
 import cn.wqwlkj.gitbook.ui.PreferencesScreen
@@ -171,6 +173,10 @@ private fun Shell() {
     val context = LocalContext.current
     fun todo(message: String) = scope.launch { snackbar.showSnackbar(message) }
     fun openWeb(url: String) = cn.wqwlkj.gitbook.data.BrowserOpener.open(url)
+
+    // 进 App 自动检查更新：有新版本弹提示，低于 update.json 最低版本则强制更新
+    LaunchedEffect(Unit) { AppUpdate.autoCheck() }
+    UpdateDialog()
 
     var tab by rememberSaveable { mutableStateOf("HOME") }
     var opened by rememberSaveable { mutableStateOf(setOf("HOME")) }

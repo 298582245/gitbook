@@ -15,6 +15,13 @@ object Updater {
             .getPackageInfo(App.context.packageName, 0).versionName ?: "0.0.0"
     }.getOrDefault("0.0.0")
 
+    /** 当前版本号（versionCode），与 update.json 的 minVersionCode 比较。 */
+    fun currentVersionCode(): Int = runCatching {
+        val info = App.context.packageManager.getPackageInfo(App.context.packageName, 0)
+        if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt()
+        else @Suppress("DEPRECATION") info.versionCode
+    }.getOrDefault(0)
+
     /** tag（v0.2.0 / 0.2.0）是否比当前版本新（逐段数值比较）。 */
     fun isNewer(tag: String, current: String = currentVersion()): Boolean {
         fun parts(s: String) = s.trim().removePrefix("v").removePrefix("V")
