@@ -34,7 +34,6 @@ cd android
 | --- | --- |
 | `android/app/src/main/java/cn/wqwlkj/gitbook/data` | GitHub 请求、OAuth、下载中心、通知订阅、缓存 |
 | `android/app/src/main/java/cn/wqwlkj/gitbook/ui` | 发现、详情、源码、讨论、收藏、设置等页面 |
-| `Sources/` `GitBook.xcodeproj` | 上游 iOS 原始工程（保留，供参考） |
 
 ## 致谢
 
