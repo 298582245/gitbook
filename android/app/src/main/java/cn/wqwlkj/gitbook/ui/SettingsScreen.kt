@@ -478,12 +478,12 @@ fun PrivacyScreen(onBack: () -> Unit, openWeb: (String) -> Unit) {
             }
             SettingsCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("联系我们", fontSize = 13.sp, color = secondaryText)
+                    Text("关于本应用", fontSize = 13.sp, color = secondaryText)
                     Text(
-                        "GitBook 无自建账号服务，不接入广告或跨应用追踪。请求次数统计只保存在本机内存中。",
+                        "GitBook 无自建账号服务，不接入广告或跨应用追踪。离线翻译在本地完成，译文不会上传到任何服务器。请求次数统计只保存在本机内存中。",
                         fontSize = 14.sp, lineHeight = 21.sp,
                     )
-                    LinkLine("开源项目 GitBook（zhulin025）") { openWeb("https://github.com/zhulin025/GitBook") }
+                    LinkLine("上游开源项目：zhulin025/GitBook") { openWeb("https://github.com/zhulin025/GitBook") }
                 }
             }
         }
