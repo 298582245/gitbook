@@ -36,9 +36,15 @@ object Updater {
         return false
     }
 
-    /** 拉取最新 Release；网络或找不到时返回 null。 */
+    /** 拉取最新 Release；检查更新必须绕过响应缓存，否则可能拿到旧版本信息。 */
     suspend fun latest(): Release? = runCatching {
-        GitHub.shared.get<Release>("repos/$REPO/releases/latest")
+        val saved = FetchPolicy.mode
+        FetchPolicy.mode = FetchPolicy.Mode.MANUAL
+        try {
+            GitHub.shared.get<Release>("repos/$REPO/releases/latest")
+        } finally {
+            FetchPolicy.mode = saved
+        }
     }.getOrNull()
 
     fun apkAsset(release: Release): Release.Asset? =

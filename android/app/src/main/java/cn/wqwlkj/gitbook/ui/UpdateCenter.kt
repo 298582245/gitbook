@@ -64,37 +64,45 @@ object AppUpdate {
         checking = true
         notice = null
         if (manual) release = null
-        // 策略文件拉取失败时按无强制更新处理，不阻塞正常使用
-        val policy = runCatching {
-            val file = GitHub.shared.get<GhFile>("repos/${Updater.REPO}/contents/update.json")
-            val json = android.util.Base64.decode(
-                file.content.orEmpty().replace("\n", ""),
-                android.util.Base64.DEFAULT,
-            ).decodeToString()
-            AppJson.decodeFromString<UpdatePolicy>(json)
-        }.getOrNull()
-        val minCode = policy?.minVersionCode ?: 0
-        forceNotes = policy?.forceNotes
-        val r = Updater.latest()
-        release = r
-        checking = false
-        if (r == null) {
-            // 强制更新场景下网络失败也要给出可操作的弹窗
-            if (Updater.currentVersionCode() < minCode) {
-                force = true
+        // 检查更新期间整体走 MANUAL 模式绕过响应缓存（策略文件与 Release 都要拿到最新）
+        val savedMode = cn.wqwlkj.gitbook.data.FetchPolicy.mode
+        cn.wqwlkj.gitbook.data.FetchPolicy.mode = cn.wqwlkj.gitbook.data.FetchPolicy.Mode.MANUAL
+        try {
+            // 策略文件拉取失败时按无强制更新处理，不阻塞正常使用
+            val policy = runCatching {
+                val file = GitHub.shared.get<GhFile>("repos/${Updater.REPO}/contents/update.json")
+                val json = android.util.Base64.decode(
+                    file.content.orEmpty().replace("\n", ""),
+                    android.util.Base64.DEFAULT,
+                ).decodeToString()
+                AppJson.decodeFromString<UpdatePolicy>(json)
+            }.getOrNull()
+            val minCode = policy?.minVersionCode ?: 0
+            forceNotes = policy?.forceNotes
+            val r = Updater.latest()
+            checking = false
+            if (r == null) {
+                // 强制更新场景下网络失败也要给出可操作的弹窗
+                if (Updater.currentVersionCode() < minCode) {
+                    force = true
+                    visible = true
+                } else if (manual) {
+                    notice = "检查失败，请确认网络后重试。"
+                }
+                return
+            }
+            force = Updater.currentVersionCode() < minCode
+            if (force || Updater.isNewer(r.tagName)) {
+                release = r
                 visible = true
             } else if (manual) {
-                notice = "检查失败，请确认网络后重试。"
+                release = null
+                notice = "已是最新版本（v${Updater.currentVersion()}）。"
+            } else {
+                release = null
             }
-            return
-        }
-        force = Updater.currentVersionCode() < minCode
-        if (force) {
-            visible = true
-        } else if (Updater.isNewer(r.tagName)) {
-            visible = true
-        } else if (manual) {
-            notice = "已是最新版本（v${Updater.currentVersion()}）。"
+        } finally {
+            cn.wqwlkj.gitbook.data.FetchPolicy.mode = savedMode
         }
     }
 }
