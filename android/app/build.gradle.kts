@@ -20,7 +20,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 混淆 + 资源收缩：debug 包 121MB → release 约 50MB（dex 57MB 压到 ~10MB）
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // 用 debug 签名发布，覆盖安装测试机无需重装
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {
