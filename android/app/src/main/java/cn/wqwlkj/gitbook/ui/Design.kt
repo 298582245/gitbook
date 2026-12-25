@@ -23,7 +23,7 @@ val tonePink = Color(0xFFFF2D55)
 val toneCyan = Color(0xFF32ADE6)
 val cardTones = listOf(toneIndigo, toneTeal, toneBlue, toneOrange, tonePurple, toneMint, tonePink, toneCyan)
 
-/** App 全局主题：把 MD3 组件（刷新圈、按钮、开关等）统一成品牌红，对齐 iOS 原版强调色。 */
+/** App 全局主题：MD3 组件全部对齐 App 配色——强调一律品牌红，所有容器/菜单/弹窗纯白，禁用 MD3 默认紫。 */
 @Composable
 fun GitBookTheme(content: @Composable () -> Unit) {
     val scheme = lightColorScheme(
@@ -31,14 +31,36 @@ fun GitBookTheme(content: @Composable () -> Unit) {
         onPrimary = Color.White,
         secondary = pop,
         onSecondary = Color.White,
+        tertiary = pop,
+        onTertiary = Color.White,
+        primaryContainer = Color(0xFFFFE1E6),
+        onPrimaryContainer = Color(0xFF410009),
+        secondaryContainer = mist,
+        onSecondaryContainer = ink,
+        tertiaryContainer = Color(0xFFFFE1E6),
+        onTertiaryContainer = Color(0xFF410009),
         background = paper,
         onBackground = ink,
         surface = paper,
         onSurface = ink,
         surfaceVariant = mist,
         onSurfaceVariant = secondaryText,
+        surfaceDim = Color(0xFFE6E6E6),
+        surfaceBright = paper,
+        surfaceContainerLowest = paper,
+        surfaceContainerLow = paper,
+        surfaceContainer = paper,
+        surfaceContainerHigh = paper,
+        surfaceContainerHighest = paper,
         error = pop,
+        onError = Color.White,
+        errorContainer = Color(0xFFFFE1E6),
+        onErrorContainer = Color(0xFF410009),
+        outline = Color(0xFF8A8A8E),
         outlineVariant = Color(0xFFE5E5EA),
+        inverseSurface = ink,
+        inverseOnSurface = paper,
+        inversePrimary = pop,
     )
     MaterialTheme(colorScheme = scheme, content = content)
 }
