@@ -52,6 +52,9 @@ fun CommitScreen(
     var loading by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     val expanded = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    val tbox = remember { TranslationBox() }
+    val title = message.lineSequence().firstOrNull().orEmpty().ifEmpty { "(无说明)" }
+    val bodyText = message.lineSequence().drop(1).joinToString("\n").trim()
 
     suspend fun load() {
         failure = null
@@ -71,13 +74,18 @@ fun CommitScreen(
 
     Column(Modifier.fillMaxSize().background(mist)) {
         TitleBar("提交详情", onBack = onBack, trailing = {
-            Text(
-                "GitHub ↗", fontSize = 13.sp, color = pop,
-                modifier = Modifier.clickable {
-                    detail?.let { openWeb(it.htmlUrl) }
-                        ?: openWeb("https://github.com/${project.fullName}/commit/$sha")
-                },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TranslateAction(tbox) { listOf(title, bodyText) }
+                Text(
+                    "GitHub ↗", fontSize = 13.sp, color = pop,
+                    modifier = Modifier
+                        .clickable {
+                            detail?.let { openWeb(it.htmlUrl) }
+                                ?: openWeb("https://github.com/${project.fullName}/commit/$sha")
+                        }
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                )
+            }
         })
         RefreshBox(
             onRefresh = { load() },
@@ -94,12 +102,12 @@ fun CommitScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            message.lineSequence().firstOrNull().orEmpty().ifEmpty { "(无说明)" },
+                            tbox.tr(title),
                             fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                         )
-                        if (message.lineSequence().drop(1).any()) {
+                        if (bodyText.isNotEmpty()) {
                             Text(
-                                message.lineSequence().drop(1).joinToString("\n").trim(),
+                                tbox.tr(bodyText),
                                 fontSize = 12.sp, color = secondaryText, lineHeight = 17.sp,
                             )
                         }
