@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- WorkManager 开机后自动恢复后台轮询任务 -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 在线更新：下载完 APK 后触发系统安装器 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- 列举已安装浏览器供「选择浏览器」使用（Android 11+ 包可见性） -->
     <queries>

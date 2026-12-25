@@ -1,0 +1,77 @@
+package cn.wqwlkj.gitbook.data
+
+import android.content.Context
+import android.net.Uri
+import android.provider.MediaStore
+
+/** 在线更新：检查本仓库最新 Release，下载 APK 到下载目录后触发系统安装。 */
+object Updater {
+    const val REPO = "298582245/gitbook"
+    const val APK_SUBDIR = "GitBook"
+
+    /** 当前版本名（versionName），从 PackageManager 读取。 */
+    fun currentVersion(): String = runCatching {
+        App.context.packageManager
+            .getPackageInfo(App.context.packageName, 0).versionName ?: "0.0.0"
+    }.getOrDefault("0.0.0")
+
+    /** tag（v0.2.0 / 0.2.0）是否比当前版本新（逐段数值比较）。 */
+    fun isNewer(tag: String, current: String = currentVersion()): Boolean {
+        fun parts(s: String) = s.trim().removePrefix("v").removePrefix("V")
+            .split('.').map { it.toIntOrNull() ?: 0 }
+        val a = parts(tag)
+        val b = parts(current)
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
+    }
+
+    /** 拉取最新 Release；网络或找不到时返回 null。 */
+    suspend fun latest(): Release? = runCatching {
+        GitHub.shared.get<Release>("repos/$REPO/releases/latest")
+    }.getOrNull()
+
+    fun apkAsset(release: Release): Release.Asset? =
+        release.assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
+            .maxByOrNull { it.size }
+
+    /** 加入下载中心（与单文件下载同一套进度/历史机制）。 */
+    fun download(asset: Release.Asset) {
+        DownloadCenter.asset(REPO, APK_SUBDIR, asset.url, asset.name)
+    }
+
+    /** 下载完成后按文件名查询 MediaStore Downloads 的 content URI。 */
+    fun downloadedApkUri(name: String): Uri? {
+        if (android.os.Build.VERSION.SDK_INT < 29) return null
+        val resolver = App.context.contentResolver
+        resolver.query(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            arrayOf(MediaStore.MediaColumns._ID),
+            "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
+            arrayOf(name, "Download/$APK_SUBDIR/"),
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val id = cursor.getLong(0)
+                return Uri.withAppendedPath(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id.toString())
+            }
+        }
+        return null
+    }
+
+    /** 触发系统安装器（需用户已允许本应用安装未知应用）。 */
+    fun install(context: Context, uri: Uri): Boolean = runCatching {
+        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    android.content.Intent.FLAG_ACTIVITY_NEW_TASK,
+            )
+        }
+        context.startActivity(intent)
+        true
+    }.getOrDefault(false)
+}

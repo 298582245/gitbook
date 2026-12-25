@@ -111,6 +111,22 @@ class MainActivity : ComponentActivity() {
         App.context = applicationContext
         Resources.init(assets)
         cn.wqwlkj.gitbook.data.WatchWorker.ensure(this)
+        // 启动时静默检查更新：发现新版本发一条通知（同 key 只发一次，不会重复轰炸）
+        kotlinx.coroutines.MainScope().launch {
+            runCatching {
+                val r = cn.wqwlkj.gitbook.data.Updater.latest()
+                if (r != null && cn.wqwlkj.gitbook.data.Updater.isNewer(r.tagName)) {
+                    cn.wqwlkj.gitbook.data.WatchNotify.post(
+                        this@MainActivity,
+                        key = "update:${r.tagName}",
+                        title = "GitBook 有新版本 ${r.tagName}",
+                        text = "当前 v${cn.wqwlkj.gitbook.data.Updater.currentVersion()}，去「设置 → 检查更新」下载",
+                        repoFull = cn.wqwlkj.gitbook.data.Updater.REPO,
+                        number = 0,
+                    )
+                }
+            }
+        }
         deliverOAuthCallback(intent)
         deliverNotification(intent)
         setContent {

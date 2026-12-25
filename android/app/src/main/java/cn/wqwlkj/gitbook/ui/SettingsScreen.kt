@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -48,6 +49,30 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
     var clearConfirm by remember { mutableStateOf(false) }
     var tokenDialog by remember { mutableStateOf(false) }
     val tokenSet = !data.personalToken.isNullOrBlank()
+    // 在线更新状态机：检查中 → 发现新版本 → 下载中 → 完成/失败
+    var updateCheck by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
+    var release by remember { mutableStateOf<cn.wqwlkj.gitbook.data.Release?>(null) }
+    var updateNotice by remember { mutableStateOf<String?>(null) }
+    var updateTaskKey by remember { mutableStateOf<String?>(null) }
+    val updateScope = rememberCoroutineScope()
+    val downloadTasks by cn.wqwlkj.gitbook.data.DownloadCenter.tasks.collectAsState()
+    val updateTask = updateTaskKey?.let { key -> downloadTasks.firstOrNull { it.key == key } }
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    fun checkUpdate() {
+        checking = true
+        updateNotice = null
+        release = null
+        updateScope.launch {
+            val r = cn.wqwlkj.gitbook.data.Updater.latest()
+            if (r == null) updateNotice = "检查失败，请确认网络后重试。"
+            else if (cn.wqwlkj.gitbook.data.Updater.isNewer(r.tagName))
+                release = r
+            else updateNotice = "已是最新版本（v${cn.wqwlkj.gitbook.data.Updater.currentVersion()}）。"
+            checking = false
+        }
+    }
     // 浏览器偏好变更信号：与下方的 SettingsRow 调用在同一重组作用域内读取，选择后即时刷新
     val browserVersion by cn.wqwlkj.gitbook.data.BrowserOpener.changes.collectAsState()
     val browserTitle = remember(browserVersion) {
@@ -80,6 +105,11 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
                     if (tokenSet) "GitHub 令牌 · 已设置" else "GitHub 令牌 · 未设置",
                     arrow = true,
                 ) { tokenDialog = true }
+                HorizontalDivider(Modifier.padding(start = 16.dp), color = Divider)
+                SettingsRow("检查更新 · v${cn.wqwlkj.gitbook.data.Updater.currentVersion()}", arrow = true) {
+                    updateCheck = true
+                    checkUpdate()
+                }
                 HorizontalDivider(Modifier.padding(start = 16.dp), color = Divider)
                 SettingsRow("兴趣频道", arrow = true) { onPush(Route.Channels) }
                 HorizontalDivider(Modifier.padding(start = 16.dp), color = Divider)
@@ -132,6 +162,79 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
                 }
             }
         }
+    }
+    if (updateCheck) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (updateTask?.state != cn.wqwlkj.gitbook.data.DownloadCenter.State.RUNNING) updateCheck = false },
+            title = { Text(release?.let { "发现新版本 ${it.tagName}" } ?: "检查更新") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (checking) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.CircularProgressIndicator(
+                                Modifier.size(16.dp), strokeWidth = 2.dp,
+                            )
+                            Text("  正在检查…", fontSize = 13.sp, color = secondaryText)
+                        }
+                    }
+                    release?.body?.take(500)?.let {
+                        Text(it, fontSize = 12.sp, color = secondaryText, lineHeight = 17.sp)
+                    }
+                    updateNotice?.let { Text(it, fontSize = 13.sp) }
+                    updateTask?.let { task ->
+                        when (task.state) {
+                            cn.wqwlkj.gitbook.data.DownloadCenter.State.RUNNING -> Text(
+                                "下载中 ${(task.downloaded * 100 / maxOf(task.total, 1))}% · " +
+                                    cn.wqwlkj.gitbook.data.DownloadCenter.bytesText(task.speed) + "/s",
+                                fontSize = 13.sp, color = secondaryText,
+                            )
+                            cn.wqwlkj.gitbook.data.DownloadCenter.State.DONE -> Text(
+                                "下载完成：${task.title}", fontSize = 13.sp, color = pop,
+                            )
+                            cn.wqwlkj.gitbook.data.DownloadCenter.State.FAILED -> Text(
+                                "下载失败：${task.error}", fontSize = 13.sp, color = pop,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                when {
+                    updateTask?.state == cn.wqwlkj.gitbook.data.DownloadCenter.State.DONE -> TextButton(
+                        onClick = {
+                            val task = updateTask
+                            if (task != null) {
+                                val uri = cn.wqwlkj.gitbook.data.Updater.downloadedApkUri(task.title)
+                                if (uri == null || !cn.wqwlkj.gitbook.data.Updater.install(context, uri))
+                                    updateNotice = "无法启动安装，请到「下载 → GitBook」手动安装 APK。"
+                            }
+                        },
+                    ) { Text("立即安装", color = pop) }
+                    updateTask?.state == cn.wqwlkj.gitbook.data.DownloadCenter.State.RUNNING -> TextButton(
+                        onClick = { updateCheck = false },
+                    ) { Text("后台下载") }
+                    release != null -> TextButton(
+                        onClick = {
+                            val asset = release?.let { cn.wqwlkj.gitbook.data.Updater.apkAsset(it) }
+                            if (asset == null) {
+                                updateNotice = "该 Release 没有 APK 附件，请到 GitHub 手动下载。"
+                            } else {
+                                cn.wqwlkj.gitbook.data.Updater.download(asset)
+                                updateTaskKey = "asset:${cn.wqwlkj.gitbook.data.Updater.REPO.lowercase()}:${asset.name}"
+                            }
+                        },
+                    ) { Text("下载更新", color = pop) }
+                    else -> TextButton(onClick = { updateCheck = false }) { Text("关闭") }
+                }
+            },
+            dismissButton = {
+                if (updateTask?.state == cn.wqwlkj.gitbook.data.DownloadCenter.State.FAILED) {
+                    TextButton(onClick = { updateTask?.let { cn.wqwlkj.gitbook.data.DownloadCenter.retry(it) } }) {
+                        Text("重试")
+                    }
+                }
+            },
+        )
     }
     if (clearConfirm) {
         AlertDialog(
