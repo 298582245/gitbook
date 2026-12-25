@@ -24,6 +24,8 @@ data class LibraryData(
     val githubFollowing: List<Account>? = null,
     val followingUpdated: Long? = null,
     val rememberHistory: Boolean = true,
+    /** 自动翻译：把非中文内容自动离线翻译为简体中文。 */
+    val autoTranslate: Boolean = true,
     /** 用户自填的 GitHub Personal Access Token：未登录时提升限额到 5000 次/小时。 */
     val personalToken: String? = null,
 ) {

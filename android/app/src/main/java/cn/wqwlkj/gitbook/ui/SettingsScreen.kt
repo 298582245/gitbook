@@ -113,6 +113,24 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
                 HorizontalDivider(Modifier.padding(start = 16.dp), color = Divider)
                 SettingsRow("兴趣频道", arrow = true) { onPush(Route.Channels) }
                 HorizontalDivider(Modifier.padding(start = 16.dp), color = Divider)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 16.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("自动翻译", fontSize = 15.sp)
+                        Text(
+                            "非中文内容自动离线翻译为中文",
+                            fontSize = 12.sp, color = secondaryText,
+                        )
+                    }
+                    Switch(
+                        checked = data.autoTranslate,
+                        onCheckedChange = { value -> Library.shared.edit { it.copy(autoTranslate = value) } },
+                        colors = SwitchDefaults.colors(checkedTrackColor = pop),
+                    )
+                }
+                HorizontalDivider(Modifier.padding(start = 16.dp), color = Divider)
                 SettingsRow(browserTitle, arrow = true) {
                     cn.wqwlkj.gitbook.data.BrowserOpener.requestPick()
                 }

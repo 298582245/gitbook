@@ -7,11 +7,11 @@ plugins {
 
 android {
     namespace = "cn.wqwlkj.gitbook"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "cn.wqwlkj.gitbook"
-        minSdk = 26
+        minSdk = 28
         targetSdk = 35
         versionCode = 2
         versionName = "0.2.0"
@@ -26,8 +26,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -40,4 +43,6 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+    // foxlet-translate：离线翻译引擎（Bergamot + Mozilla 模型），MIT
+    implementation(files("libs/foxlet-v0.5.0.aar"))
 }

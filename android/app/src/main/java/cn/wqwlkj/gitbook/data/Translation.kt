@@ -1,104 +1,110 @@
 package cn.wqwlkj.gitbook.data
 
-import android.content.Context
-import android.content.Intent
-import android.icu.util.ULocale
-import android.os.Build
-import android.os.CancellationSignal
-import androidx.annotation.RequiresApi
+import io.github.yinvoker.foxlet.ExternalModel
+import io.github.yinvoker.foxlet.Foxlet
+import io.github.yinvoker.foxlet.LanguagePair
+import io.github.yinvoker.foxlet.ModelFiles
+import io.github.yinvoker.foxlet.Threading
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import java.util.function.Consumer
-import kotlin.coroutines.resume
+import java.io.File
 
 /**
- * 翻译，对齐官方安卓版的方案：优先系统设备端翻译（API 33+ 的 TranslationManager），
- * 低版本或失败时把文本交给系统里注册 PROCESS_TEXT 的翻译工具（Google 翻译、MIUI 翻译等）。
+ * 离线翻译：foxlet-translate（Bergamot/Marian 引擎 + Mozilla Firefox Translations 模型）。
+ * 英→中模型随包放在 assets/translation/，首次使用复制到私有目录后按外部模型加载；
+ * 翻译全程在本机执行，不联网、不上传文本。模型 MPL-2.0 / 引擎 MIT，许可随包附带。
  */
 object Translation {
 
     private const val MAX_CHARS = 15000
+    private const val ASSET_DIR = "translation"
+    private val pair = LanguagePair("en", "zh-Hans")
 
-    /** 应用内设备端翻译仅在 API 33+ 公开；低版本直接走外部工具。 */
-    fun inAppSupported(): Boolean = Build.VERSION.SDK_INT >= 33
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mutex = Mutex()
 
-    /** 设备端翻译；不可用或失败返回 null，由调用方降级为外部工具。 */
-    suspend fun onDevice(context: Context, text: String): String? {
-        if (Build.VERSION.SDK_INT < 33) return null
-        return runCatching { OnDevice.translate(context, text.take(MAX_CHARS)) }.getOrNull()
-    }
+    /** null = 尚未初始化；true = 模型就绪；false = 初始化失败（原因见 lastError）。 */
+    val modelState = MutableStateFlow<Boolean?>(null)
+    var lastError: String? = null
+        private set
 
-    /** 交给注册了 ACTION_PROCESS_TEXT 的翻译工具处理，返回 false 表示手机上没有可用工具。 */
-    fun openExternal(context: Context, text: String): Boolean {
-        val intent = Intent(Intent.ACTION_PROCESS_TEXT).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_PROCESS_TEXT, text.take(MAX_CHARS))
-            putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+    private var foxlet: Foxlet? = null
+    private var model: ExternalModel? = null
+
+    /** 文本是否需要翻译（已经基本是中文则跳过）。 */
+    fun needsTranslate(text: String): Boolean {
+        val sample = text.take(4000)
+        if (sample.isBlank()) return false
+        var cjk = 0
+        var latin = 0
+        sample.forEach { ch ->
+            when (ch.code) {
+                in 0x4E00..0x9FFF, in 0x3400..0x4DBF -> cjk++
+                in 0x41..0x5A, in 0x61..0x7A -> latin++
+            }
         }
-        if (context.packageManager.resolveActivity(intent, 0) == null) return false
-        return runCatching { context.startActivity(intent); true }.getOrDefault(false)
+        return latin > cjk
     }
-}
 
-/** API 33+ 系统设备端翻译（作者安卓版同款 android.view.translation）。 */
-@RequiresApi(33)
-private object OnDevice {
+    /** 翻译为简体中文；失败返回 null（lastError 带原因）。 */
+    suspend fun translate(text: String): String? = withContext(Dispatchers.IO) {
+        val body = text.take(MAX_CHARS)
+        if (body.isBlank()) return@withContext null
+        val client = ensureReady() ?: return@withContext null
+        val m = model ?: return@withContext null
+        runCatching { client.translator.translate(body, m) }
+            .onFailure { lastError = it.userMessage }
+            .getOrNull()
+    }
 
-    private fun spec(tag: String) = android.view.translation.TranslationSpec(
-        ULocale(tag), android.view.translation.TranslationSpec.DATA_FORMAT_TEXT,
+    private suspend fun ensureReady(): Foxlet? {
+        if (modelState.value == true) return foxlet
+        return mutex.withLock {
+            if (modelState.value == true) return@withLock foxlet
+            runCatching {
+                val client = foxlet ?: Foxlet.create(App.context) {
+                    translation { threading = Threading.Fixed(2) }
+                }.also { foxlet = it }
+                model = ExternalModel(
+                    pair,
+                    ModelFiles.fromDirectory(materializeAssets()).copy(expectedSha256 = SHA256),
+                )
+                modelState.value = true
+                client
+            }.onFailure {
+                lastError = it.userMessage
+                modelState.value = false
+            }.getOrNull()
+        }
+    }
+
+    /** 模型文件必须位于真实文件系统：把 APK 内置资产复制到私有目录（已就绪则跳过）。 */
+    private fun materializeAssets(): File {
+        val dir = File(App.context.filesDir, ASSET_DIR)
+        if (File(dir, "model.enzh.intgemm.alphas.bin").length() == MODEL_SIZE) return dir
+        dir.deleteRecursively()
+        dir.mkdirs()
+        val names = App.context.assets.list(ASSET_DIR) ?: emptyArray()
+        for (name in names) {
+            App.context.assets.open("$ASSET_DIR/$name").use { input ->
+                File(dir, name).outputStream().use { output -> input.copyTo(output, 1 shl 16) }
+            }
+        }
+        return dir
+    }
+
+    /** Mozilla 官方发布的模型哈希（assets/translation/model.json），可信发布者校验。 */
+    private val SHA256 = mapOf(
+        "model.enzh.intgemm.alphas.bin" to "4e5accc141373565ddc8fa1565bceaa8d0c3482a82cab8131c719ebcc6c2157c",
+        "lex.50.50.enzh.s2t.bin" to "4a5e5827788060f1d718a8132b69440929387514a045796e9b77f935db68c055",
+        "srcvocab.enzh.spm" to "bd9b65504acc6d9726dd281f7defc2adb7c2c22d0688fe2f84697de25197c8c5",
+        "trgvocab.enzh.spm" to "aded6993c36e440284d11cec3f6b8aef9c0e43188a772d80be342a713adf223d",
     )
 
-    suspend fun translate(context: Context, text: String): String? = withContext(Dispatchers.Main) {
-        val manager = context.getSystemService(android.view.translation.TranslationManager::class.java)
-            ?: return@withContext null
-        val target = java.util.Locale.getDefault().toLanguageTag().ifBlank { "zh" }
-        val translationContext = android.view.translation.TranslationContext.Builder(
-            spec("en"), spec(target),
-        ).build()
-
-        // 申请 Translator（首次可能触发语言包下载）
-        val translator: android.view.translation.Translator = withTimeoutOrNull(8000) {
-            suspendCancellableCoroutine<android.view.translation.Translator?> { cont ->
-                runCatching {
-                    manager.createOnDeviceTranslator(
-                        translationContext, context.mainExecutor,
-                        Consumer<android.view.translation.Translator> { value -> cont.resume(value) },
-                    )
-                }.onFailure { cont.resume(null) }
-            }
-        } ?: return@withContext null
-
-        try {
-            withTimeoutOrNull(20000) {
-                suspendCancellableCoroutine<String?> { cont ->
-                    val signal = CancellationSignal()
-                    cont.invokeOnCancellation { signal.cancel() }
-                    var done = false
-                    translator.translate(
-                        android.view.translation.TranslationRequest.Builder()
-                            .setTranslationRequestValues(
-                                listOf(android.view.translation.TranslationRequestValue.forText(text))
-                            )
-                            .build(),
-                        signal, context.mainExecutor,
-                        Consumer<android.view.translation.TranslationResponse> { response ->
-                            if (done) return@Consumer
-                            done = true
-                            val out = if (
-                                response.translationStatus ==
-                                android.view.translation.TranslationResponse.TRANSLATION_STATUS_SUCCESS
-                            ) {
-                                response.translationResponseValues.get(0)?.text?.toString()
-                            } else null
-                            cont.resume(out)
-                        },
-                    )
-                }
-            }
-        } finally {
-            runCatching { translator.destroy() }
-        }
-    }
+    private const val MODEL_SIZE = 43849787L
 }

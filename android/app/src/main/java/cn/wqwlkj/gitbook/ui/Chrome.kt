@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -468,36 +469,56 @@ fun WatchBell(repoFull: String, number: Int = 0, title: String = "", known: Int 
 fun TranslateAction(getText: () -> String) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val data by cn.wqwlkj.gitbook.data.Library.shared.data.collectAsState()
     var result by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+
+    // 当前页面文本：每次组合成功后同步一次（自动翻译要用最新内容）
+    var text by remember { mutableStateOf("") }
+    androidx.compose.runtime.SideEffect { text = getText() }
+
+    fun run() {
+        val body = text
+        if (body.isBlank() || busy) return
+        if (!cn.wqwlkj.gitbook.data.Translation.needsTranslate(body)) {
+            android.widget.Toast.makeText(context, "内容已经是中文", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        busy = true
+        failed = false
+        scope.launch {
+            val translated = cn.wqwlkj.gitbook.data.Translation.translate(body)
+            busy = false
+            if (translated != null) {
+                result = translated
+            } else {
+                failed = true
+                android.widget.Toast.makeText(
+                    context,
+                    "翻译失败：" + (cn.wqwlkj.gitbook.data.Translation.lastError ?: "未知原因"),
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+    }
+
+    // 自动翻译：设置开启且内容是外语时，进入页面自动翻一次
+    androidx.compose.runtime.LaunchedEffect(text, data.autoTranslate) {
+        if (data.autoTranslate && !busy && result == null && failed == false &&
+            cn.wqwlkj.gitbook.data.Translation.needsTranslate(text)
+        ) run()
+    }
 
     Text(
-        if (busy) "译…" else "译",
+        if (busy) "译…" else if (failed) "译!" else "译",
         fontSize = 14.sp,
-        color = if (busy) secondaryText else pop,
+        color = when {
+            busy || failed -> secondaryText
+            else -> pop
+        },
         modifier = Modifier
-            .clickable(enabled = !busy) {
-                val body = getText()
-                if (body.isBlank()) return@clickable
-                if (cn.wqwlkj.gitbook.data.Translation.inAppSupported()) {
-                    busy = true
-                    scope.launch {
-                        val translated = cn.wqwlkj.gitbook.data.Translation.onDevice(context, body)
-                        busy = false
-                        if (translated != null) {
-                            result = translated
-                        } else if (!cn.wqwlkj.gitbook.data.Translation.openExternal(context, body)) {
-                            android.widget.Toast
-                                .makeText(context, "手机没有可用的翻译工具", android.widget.Toast.LENGTH_SHORT)
-                                .show()
-                        }
-                    }
-                } else if (!cn.wqwlkj.gitbook.data.Translation.openExternal(context, body)) {
-                    android.widget.Toast
-                        .makeText(context, "手机没有可用的翻译工具", android.widget.Toast.LENGTH_SHORT)
-                        .show()
-                }
-            }
+            .clickable(enabled = !busy) { run() }
             .padding(horizontal = 9.dp, vertical = 4.dp),
     )
 

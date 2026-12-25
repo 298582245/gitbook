@@ -16,11 +16,6 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" />
         </intent>
-        <!-- 列举支持翻译的应用（PROCESS_TEXT），供「交给翻译工具」使用 -->
-        <intent>
-            <action android:name="android.intent.action.PROCESS_TEXT" />
-            <data android:mimeType="text/plain" />
-        </intent>
     </queries>
 
     <application
