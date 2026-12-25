@@ -169,8 +169,13 @@ fun UpdateDialog() {
                         val t = task
                         if (t != null) {
                             val uri = Updater.downloadedApkUri(t.title)
-                            if (uri == null || !Updater.install(context, uri))
-                                AppUpdate.notice = "无法启动安装，请到「下载 → GitBook」手动安装 APK。"
+                            when {
+                                uri == null ->
+                                    AppUpdate.notice = "找不到已下载的 APK，请到「下载 → GitBook」手动安装。"
+                                Updater.install(context, uri) -> AppUpdate.notice = null
+                                else -> AppUpdate.notice =
+                                    "已在系统页面允许「安装未知应用」后，重新点击「立即安装」。"
+                            }
                         }
                     },
                 ) { Text("立即安装", color = pop) }

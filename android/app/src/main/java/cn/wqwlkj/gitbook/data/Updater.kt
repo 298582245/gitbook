@@ -56,27 +56,46 @@ object Updater {
         DownloadCenter.asset(REPO, APK_SUBDIR, asset.url, asset.name)
     }
 
-    /** 下载完成后按文件名查询 MediaStore Downloads 的 content URI。 */
+    /**
+     * 下载完成后按文件名查询 MediaStore Downloads 的 content URI。
+     * 兼容两种落盘路径：Download/GitBook/（旧版）与 Download/GitBook/GitBook/（下载中心按项目名再建一层）。
+     */
     fun downloadedApkUri(name: String): Uri? {
         if (android.os.Build.VERSION.SDK_INT < 29) return null
         val resolver = App.context.contentResolver
-        resolver.query(
-            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-            arrayOf(MediaStore.MediaColumns._ID),
-            "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
-            arrayOf(name, "Download/$APK_SUBDIR/"),
-            null,
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val id = cursor.getLong(0)
-                return Uri.withAppendedPath(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id.toString())
+        val base = android.os.Environment.DIRECTORY_DOWNLOADS + "/GitBook"
+        val relatives = listOf("$base/$APK_SUBDIR/", "$base/")
+        for (relative in relatives) {
+            resolver.query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
+                arrayOf("$name%", relative),
+                "${MediaStore.MediaColumns._ID} DESC",
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val id = cursor.getLong(0)
+                    return Uri.withAppendedPath(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id.toString())
+                }
             }
         }
         return null
     }
 
-    /** 触发系统安装器（需用户已允许本应用安装未知应用）。 */
+    /** 触发系统安装器；未授予「安装未知应用」时先带去授权页并返回 false。 */
     fun install(context: Context, uri: Uri): Boolean = runCatching {
+        // Android 8+：未授权时直接启动安装器会静默失败，先带用户去授权
+        if (android.os.Build.VERSION.SDK_INT >= 26 && context.checkSelfPermission(
+                android.Manifest.permission.REQUEST_INSTALL_PACKAGES,
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            context.startActivity(
+                android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                    .setData(Uri.parse("package:${App.context.packageName}"))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            return@runCatching false
+        }
         val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(
