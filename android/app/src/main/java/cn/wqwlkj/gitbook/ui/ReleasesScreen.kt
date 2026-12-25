@@ -190,10 +190,11 @@ fun ReleaseDetailScreen(
 
     val release = releases.firstOrNull { it.tagName == selected }
     val body = release?.body.orEmpty()
+    val tbox = remember { TranslationBox() }
 
     Column(Modifier.fillMaxSize().background(paper)) {
         TitleBar("Release", onBack = onBack, trailing = {
-            TranslateAction { buildString { append(release?.tagName ?: ""); append("\n\n").append(body) } }
+            if (body.isNotBlank()) TranslateAction(tbox) { listOf(body) }
         })
         // tag 选择器（与源码页分支下拉同款交互）
         Row(
@@ -294,7 +295,7 @@ fun ReleaseDetailScreen(
                     }
                     if (body.isNotEmpty()) item {
                         androidx.compose.foundation.text.selection.SelectionContainer {
-                            Text(body.take(14000), fontSize = 14.sp, lineHeight = 20.sp)
+                            Text(tbox.tr(body).take(14000), fontSize = 14.sp, lineHeight = 20.sp)
                         }
                     }
                     item {

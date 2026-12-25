@@ -478,11 +478,22 @@ fun PrivacyScreen(onBack: () -> Unit, openWeb: (String) -> Unit) {
             }
             SettingsCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("关于本应用", fontSize = 13.sp, color = secondaryText)
+                    Text("离线翻译", fontSize = 13.sp, color = secondaryText)
                     Text(
-                        "GitBook 无自建账号服务，不接入广告或跨应用追踪。离线翻译在本地完成，译文不会上传到任何服务器。请求次数统计只保存在本机内存中。",
+                        "应用内置 foxlet-translate 离线翻译引擎（Bergamot/Marian）与 Mozilla Firefox Translations 的英→中模型。模型随应用安装在本机，翻译全程在你的设备上完成，任何文本都不会发送到翻译服务器，也不依赖网络。",
                         fontSize = 14.sp, lineHeight = 21.sp,
                     )
+                }
+            }
+            SettingsCard {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("关于本应用", fontSize = 13.sp, color = secondaryText)
+                    Text(
+                        "GitBook 无自建账号服务，不接入广告或跨应用追踪。请求次数统计只保存在本机内存中。",
+                        fontSize = 14.sp, lineHeight = 21.sp,
+                    )
+                    LinkLine("GitHub：298582245") { openWeb("https://github.com/298582245") }
+                    LinkLine("本项目源码：298582245/gitbook") { openWeb("https://github.com/298582245/gitbook") }
                     LinkLine("上游开源项目：zhulin025/GitBook") { openWeb("https://github.com/zhulin025/GitBook") }
                 }
             }

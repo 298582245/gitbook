@@ -465,88 +465,80 @@ fun WatchBell(repoFull: String, number: Int = 0, title: String = "", known: Int 
     )
 }
 
+/**
+ * 页面级翻译状态：原文 → 译文映射。展示位用 tr() 原地替换内容；
+ * 已有译文时再点翻译按钮即切回原文。
+ */
+class TranslationBox {
+    var busy by mutableStateOf(false)
+    var failed by mutableStateOf(false)
+    var map by mutableStateOf<Map<String, String>>(emptyMap())
+
+    /** 原地替换展示文本；无译文时返回原文。 */
+    fun tr(text: String): String = map[text] ?: text
+
+    val hasTranslation: Boolean get() = map.isNotEmpty()
+}
+
 @Composable
-fun TranslateAction(getText: () -> String) {
+fun TranslateAction(box: TranslationBox, pieces: () -> List<String>) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val data by cn.wqwlkj.gitbook.data.Library.shared.data.collectAsState()
-    var result by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-
-    // 当前页面文本：每次组合成功后同步一次（自动翻译要用最新内容）
-    var text by remember { mutableStateOf("") }
-    androidx.compose.runtime.SideEffect { text = getText() }
 
     fun run() {
-        val body = text
-        if (body.isBlank() || busy) return
-        if (!cn.wqwlkj.gitbook.data.Translation.needsTranslate(body)) {
+        if (box.busy) return
+        // 已显示译文：切回原文
+        if (box.hasTranslation) {
+            box.map = emptyMap()
+            box.failed = false
+            return
+        }
+        val targets = pieces()
+            .filter { it.isNotBlank() && it !in box.map }
+            .filter { cn.wqwlkj.gitbook.data.Translation.needsTranslate(it) }
+            .distinct()
+        if (targets.isEmpty()) {
             android.widget.Toast.makeText(context, "内容已经是中文", android.widget.Toast.LENGTH_SHORT).show()
             return
         }
-        busy = true
-        failed = false
+        box.busy = true
+        box.failed = false
         scope.launch {
-            val translated = cn.wqwlkj.gitbook.data.Translation.translate(body)
-            busy = false
-            if (translated != null) {
-                result = translated
-            } else {
-                failed = true
-                android.widget.Toast.makeText(
-                    context,
-                    "翻译失败：" + (cn.wqwlkj.gitbook.data.Translation.lastError ?: "未知原因"),
-                    android.widget.Toast.LENGTH_LONG,
-                ).show()
+            for (piece in targets) {
+                val translated = cn.wqwlkj.gitbook.data.Translation.translate(piece)
+                if (translated == null) {
+                    box.failed = true
+                    android.widget.Toast.makeText(
+                        context,
+                        "翻译失败：" + (cn.wqwlkj.gitbook.data.Translation.lastError ?: "未知原因"),
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                    break
+                }
+                box.map = box.map + (piece to translated)
             }
+            box.busy = false
         }
     }
 
-    // 自动翻译：设置开启且内容是外语时，进入页面自动翻一次
-    androidx.compose.runtime.LaunchedEffect(text, data.autoTranslate) {
-        if (data.autoTranslate && !busy && result == null && failed == false &&
-            cn.wqwlkj.gitbook.data.Translation.needsTranslate(text)
-        ) run()
+    // 自动翻译：设置开启且存在未翻译的外语内容时自动翻一次
+    val contentKey = pieces().filter { cn.wqwlkj.gitbook.data.Translation.needsTranslate(it) }.hashCode()
+    androidx.compose.runtime.LaunchedEffect(contentKey, data.autoTranslate) {
+        if (data.autoTranslate && !box.busy && !box.hasTranslation && !box.failed && contentKey != 0) run()
     }
 
     Text(
-        if (busy) "译…" else if (failed) "译!" else "译",
-        fontSize = 14.sp,
-        color = when {
-            busy || failed -> secondaryText
-            else -> pop
+        when {
+            box.busy -> "译…"
+            box.failed -> "译!"
+            box.hasTranslation -> "原文"
+            else -> "译"
         },
+        fontSize = 14.sp,
+        color = if (box.busy || box.failed) secondaryText else pop,
         modifier = Modifier
-            .clickable(enabled = !busy) { run() }
+            .clickable(enabled = !box.busy) { run() }
             .padding(horizontal = 9.dp, vertical = 4.dp),
     )
-
-    result?.let { translated ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { result = null },
-            title = { Text("译文") },
-            text = {
-                Text(
-                    translated,
-                    fontSize = 14.sp, lineHeight = 21.sp,
-                    modifier = Modifier
-                        .heightIn(max = 430.dp)
-                        .verticalScroll(rememberScrollState()),
-                )
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { result = null }) { Text("关闭") }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-                    clipboard?.setPrimaryClip(
-                        android.content.ClipData.newPlainText("translation", translated)
-                    )
-                    android.widget.Toast.makeText(context, "已复制", android.widget.Toast.LENGTH_SHORT).show()
-                }) { Text("复制") }
-            },
-        )
-    }
 }

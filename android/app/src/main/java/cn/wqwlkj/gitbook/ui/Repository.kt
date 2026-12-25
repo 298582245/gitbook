@@ -311,6 +311,7 @@ private fun FileListContent(
 @Composable
 private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?, openWeb: (String) -> Unit) {
     var content by remember { mutableStateOf("") }
+    val tbox = remember { TranslationBox() }
     var image by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -369,7 +370,7 @@ private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?
             }
             Spacer(Modifier.weight(1f))
             if (image == null && content.isNotEmpty()) {
-                TranslateAction { content }
+                TranslateAction(tbox) { listOf(content) }
             }
             if (image == null && content.isNotEmpty()) {
                 // 文本一键全选复制
@@ -437,7 +438,7 @@ private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?
                 content.isNotEmpty() && markdown && !source -> Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(17.dp),
                 ) {
-                    MarkdownBody(content, onLink = openWeb)
+                    MarkdownBody(tbox.tr(content), onLink = openWeb)
                 }
                 else -> Column(
                     Modifier
@@ -447,9 +448,10 @@ private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?
                         .padding(14.dp),
                 ) {
                     androidx.compose.foundation.text.selection.SelectionContainer {
+                        val shown = tbox.tr(content)
                         Text(
-                            androidx.compose.runtime.remember(content, file?.name) {
-                                highlightCode(content, file?.name ?: "")
+                            androidx.compose.runtime.remember(shown, file?.name) {
+                                highlightCode(shown, file?.name ?: "")
                             },
                             fontSize = 13.sp, lineHeight = 19.sp,
                             fontFamily = FontFamily.Monospace,

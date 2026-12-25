@@ -90,6 +90,7 @@ fun DetailScreen(
     val liked = data.liked.contains(repo.id)
     val saved = data.saved.contains(repo.id)
     val summary = repo.story?.body ?: repo.description ?: ""
+    val tbox = remember { TranslationBox() }
     val photos = remember(repo.id, pictures) {
         val local = repo.story?.images ?: emptyList()
         if (local.isNotEmpty()) local
@@ -203,7 +204,7 @@ fun DetailScreen(
                 Text(repo.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
             Spacer(Modifier.weight(1f))
-            TranslateAction { summary.ifBlank { repo.story?.title ?: repo.name } }
+            TranslateAction(tbox) { listOf(summary.ifBlank { repo.story?.title ?: repo.name }) }
             WatchBell(repo.fullName, title = repo.name)
             Icon(
                 Icons.Filled.Language, "浏览器打开",
@@ -236,12 +237,13 @@ fun DetailScreen(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            repo.story?.title ?: repo.name,
+                            if (summary.isBlank()) tbox.tr(repo.story?.title ?: repo.name)
+                            else repo.story?.title ?: repo.name,
                             fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp,
                         )
                         if (summary.isNotEmpty()) {
                             androidx.compose.foundation.text.selection.SelectionContainer {
-                                Text(summary, fontSize = 15.sp, lineHeight = 23.sp)
+                                Text(tbox.tr(summary), fontSize = 15.sp, lineHeight = 23.sp)
                             }
                         }
                         if (repo.tags.isNotEmpty()) {

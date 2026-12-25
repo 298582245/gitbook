@@ -204,15 +204,16 @@ fun ThreadScreen(
         }
     }
 
+    val tbox = remember { TranslationBox() }
     Column(Modifier.fillMaxSize().background(paper)) {
         TitleBar("#${issue.number}", onBack = onBack, trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 WatchBell(project.fullName, issue.number, title = live.title, known = live.comments)
-                TranslateAction {
-                    buildString {
-                        append(live.title).append("\n\n")
-                        append(live.body ?: "")
-                        replies.forEach { append("\n\n——\n\n").append(it.text) }
+                TranslateAction(tbox) {
+                    buildList {
+                        live.title?.takeIf { it.isNotBlank() }?.let(::add)
+                        live.body?.takeIf { it.isNotBlank() }?.let(::add)
+                        replies.forEach { if (it.text.isNotBlank()) add(it.text) }
                     }
                 }
             }
@@ -229,7 +230,7 @@ fun ThreadScreen(
                 contentPadding = PaddingValues(17.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                item { Text(live.title, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                item { Text(tbox.tr(live.title ?: ""), fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                 item {
                     live.user?.let {
                         Text(it.login, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = secondaryText)
@@ -237,7 +238,7 @@ fun ThreadScreen(
                 }
                 item {
                     androidx.compose.foundation.text.selection.SelectionContainer {
-                        Text((live.body ?: "").take(14000), fontSize = 14.sp, lineHeight = 20.sp)
+                        Text(tbox.tr(live.body ?: "").take(14000), fontSize = 14.sp, lineHeight = 20.sp)
                     }
                 }
                 item {
@@ -266,7 +267,7 @@ fun ThreadScreen(
                             )
                         }
                         androidx.compose.foundation.text.selection.SelectionContainer {
-                            Text(reply.text, fontSize = 14.sp, lineHeight = 20.sp)
+                            Text(tbox.tr(reply.text), fontSize = 14.sp, lineHeight = 20.sp)
                         }
                         HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
                     }
