@@ -194,6 +194,9 @@ private fun parse(raw: String): List<Block> {
 
             else -> {
                 val para = mutableListOf<String>()
+                // 当前行无条件先吃掉：else 分支保证 i 必定前进，否则外层循环死循环（ANR）
+                para.add(t)
+                i += 1
                 while (i < lines.size) {
                     val l = lines[i].trim()
                     if (l.isEmpty() || l.startsWith("#") || l.startsWith("```") || l.startsWith(">") ||
@@ -203,7 +206,7 @@ private fun parse(raw: String): List<Block> {
                     para.add(l)
                     i += 1
                 }
-                if (para.isNotEmpty()) blocks.add(Block.Paragraph(para.joinToString("\n")))
+                blocks.add(Block.Paragraph(para.joinToString("\n")))
             }
         }
     }
