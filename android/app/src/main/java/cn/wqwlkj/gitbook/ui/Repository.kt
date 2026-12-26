@@ -444,6 +444,7 @@ private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?
                         onLink = openWeb,
                         imageBase = "https://raw.githubusercontent.com/${project.fullName}/" +
                             (branch ?: project.defaultBranch ?: "HEAD") + "/",
+                        repoFull = project.fullName,
                     )
                 }
                 else -> Column(

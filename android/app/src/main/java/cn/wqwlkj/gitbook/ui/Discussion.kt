@@ -247,8 +247,14 @@ fun ThreadScreen(
                     }
                 }
                 item {
+                    val body = live.body ?: ""
                     androidx.compose.foundation.text.selection.SelectionContainer {
-                        Text(tbox.tr(live.body ?: "").take(14000), fontSize = 14.sp, lineHeight = 20.sp)
+                        if (body.isNotBlank() && body !in tbox.map) {
+                            // 原文按 Markdown 渲染；有译文时显示纯文本译文
+                            MarkdownBody(body, onLink = openWeb, repoFull = project.fullName)
+                        } else {
+                            Text(tbox.tr(body).take(14000), fontSize = 14.sp, lineHeight = 20.sp)
+                        }
                     }
                 }
                 item {
@@ -314,7 +320,12 @@ fun ThreadScreen(
                             )
                         }
                         androidx.compose.foundation.text.selection.SelectionContainer {
-                            Text(commentTr ?: reply.text, fontSize = 14.sp, lineHeight = 20.sp)
+                            if (commentTr == null && reply.text.isNotBlank()) {
+                                // 原文按 Markdown 渲染；翻译后显示纯文本译文
+                                MarkdownBody(reply.text, onLink = openWeb, repoFull = project.fullName)
+                            } else {
+                                Text(commentTr ?: reply.text, fontSize = 14.sp, lineHeight = 20.sp)
+                            }
                         }
                         HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
                     }

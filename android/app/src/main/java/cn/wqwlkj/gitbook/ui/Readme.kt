@@ -114,6 +114,8 @@ private val ruleRe = Regex("^(-{3,}|\\*{3,}|_{3,})$")
 private val imgLineRe = Regex("!\\[([^\\]]*)\\]\\(([^)\\s]+)\\)")
 /** 表格分隔行：只含 | - : 空格 且至少有一个 -。 */
 private val tableDelimiterRe = Regex("^\\|?[\\s:|-]+$")
+/** GFM 任务列表前缀：- [ ] / - [x] */
+private val taskListRe = Regex("^\\[( |x|X)\\]\\s*")
 
 /** 表格行拆列：按未被转义的 | 切分，\| 还原成 |。 */
 private fun tableCells(line: String): List<String> {
@@ -126,8 +128,33 @@ private val inlineRe = Regex(
     "(\\*\\*|__)([^*_\\n]+?)\\1" +      // **粗体** / __粗体__
         "|(?<!\\*)\\*([^*\\n]+?)\\*(?!\\*)" + // *斜体*
         "|`([^`\\n]+?)`" +                  // `行内代码`
-        "|\\[([^\\]\\n]+?)\\]\\(([^)\\s]+?)\\)", // [文本](链接)
+        "|\\[([^\\]\\n]+?)\\]\\(([^)\\s]+?)\\)" + // [文本](链接)
+        "|~~([^~\\n]+?)~~" +                // ~~删除线~~
+        "|(?<![\\w`])@([a-zA-Z0-9](?:[a-zA-Z0-9]|-(?=[a-zA-Z0-9])){0,38})" + // @用户名
+        "|(?<![\\w&#])#(\\d+)" +            // #议题引用
+        "|(?<![\\w\"'=\\(\\[])(https?://[\\w.-]+(?:/[\\w./?%&=+#:~\\[\\]@!$'*,-]*)?[/\\w#=&%~])", // 裸链接
 )
+
+/** GitHub 常用 emoji 短代码（:smile: → 😄），只在命中映射时替换。 */
+private val emojiMap = mapOf(
+    "+1" to "👍", "-1" to "👎", "smile" to "😄", "smiley" to "😃", "laugh" to "😆",
+    "joy" to "😂", "grin" to "😁", "wink" to "😉", "heart" to "❤️", "tada" to "🎉",
+    "rocket" to "🚀", "fire" to "🔥", "bug" to "🐛", "warning" to "⚠️", "check" to "✅",
+    "x" to "❌", "eyes" to "👀", "thinking" to "🤔", "100" to "💯", "star" to "⭐",
+    "sparkles" to "✨", "wrench" to "🔧", "clap" to "👏", "cry" to "😢", "sob" to "😭",
+    "ok_hand" to "👌", "pray" to "🙏", "coffee" to "☕", "muscle" to "💪", "handshake" to "🤝",
+    "white_check_mark" to "✅", "heavy_exclamation_mark" to "❗", "question" to "❓",
+    "arrow_right" to "➡️", "arrow_left" to "⬅️", "point_right" to "👉", "point_up" to "👆",
+    "zap" to "⚡", "sweat_smile" to "😅", "upside_down_face" to "🙃", "pencil2" to "✏️",
+    "package" to "📦", "book" to "📖", "memo" to "📝", "lock" to "🔒", "art" to "🎨",
+    "beers" to "🍺", "birthday" to "🎂", "bulb" to "💡", "chart_with_upwards_trend" to "📈",
+    "eight_spoked_asterisk" to "✳️", "no_entry" to "⛔", "shrug" to "🤷", "smiling_imp" to "😈",
+)
+
+private fun emoji(text: String): String =
+    Regex(":[a-z0-9_+\\-]{1,40}:").replace(text) { m ->
+        emojiMap[m.value.trim(':')] ?: m.value
+    }
 
 /** 行级解析：HTML 标签与图片剔除后，切成标题/段落/代码块/引用/列表/分隔线。 */
 private fun parse(raw: String, imageBase: String? = null): List<Block> {
@@ -215,7 +242,12 @@ private fun parse(raw: String, imageBase: String? = null): List<Block> {
                     when {
                         l.isEmpty() -> break
                         isItem -> {
-                            items.add(l.substring(bulletRe.find(l)!!.value.length).trim())
+                            // GFM 任务列表：- [ ] / - [x] 转勾选框
+                            items.add(
+                                taskListRe.replace(
+                                    l.substring(bulletRe.find(l)!!.value.length).trim(),
+                                ) { m -> if (m.groupValues[1].isBlank()) "☐ " else "☑ " },
+                            )
                             i += 1
                         }
                         // 列表项的续行（缩进或普通文本）并入上一项
@@ -251,8 +283,12 @@ private fun parse(raw: String, imageBase: String? = null): List<Block> {
     return blocks
 }
 
-/** 内联样式：粗体/斜体/行内代码/链接（链接用注解标记，点击经 BrowserOpener 打开）。 */
-private fun annotate(text: String, linkColor: Color): AnnotatedString = buildAnnotatedString {
+/**
+ * 内联样式：粗体/斜体/行内代码/链接/删除线/@提及/#议题引用/裸链接/emoji 短代码。
+ * repoFull：#123 引用链接解析到对应仓库的 issues（null 时 #123 按普通文本处理）。
+ */
+private fun annotate(text0: String, linkColor: Color, repoFull: String? = null): AnnotatedString = buildAnnotatedString {
+    val text = emoji(text0)
     var last = 0
     for (m in inlineRe.findAll(text)) {
         append(text.substring(last, m.range.first))
@@ -270,21 +306,41 @@ private fun annotate(text: String, linkColor: Color): AnnotatedString = buildAnn
                 ) { append(g[5]) }
                 pop()
             }
+            g[7].isNotEmpty() -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(g[7]) }
+            g[8].isNotEmpty() -> {
+                pushStringAnnotation("URL", "https://github.com/${g[8]}")
+                withStyle(SpanStyle(color = linkColor)) { append("@${g[8]}") }
+                pop()
+            }
+            g[9].isNotEmpty() -> {
+                val refUrl = repoFull?.let { "https://github.com/$it/issues/${g[9]}" }
+                if (refUrl == null) append("#${g[9]}")
+                else {
+                    pushStringAnnotation("URL", refUrl)
+                    withStyle(SpanStyle(color = linkColor)) { append("#${g[9]}") }
+                    pop()
+                }
+            }
+            g[10].isNotEmpty() -> {
+                pushStringAnnotation("URL", g[10])
+                withStyle(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)) { append(g[10]) }
+                pop()
+            }
         }
         last = m.range.last + 1
     }
     if (last < text.length) append(text.substring(last))
 }
 
-/** 「阅读」模式的 README 正文渲染。imageBase：仓库内相对路径图片的解析基准。 */
+/** 「阅读」模式的 Markdown 正文渲染。imageBase：仓库内相对路径图片的解析基准；repoFull：#数字 议题引用的解析上下文。 */
 @Composable
-fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = null) {
+fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = null, repoFull: String? = null) {
     val blocks = remember(text) { parse(text, imageBase) }
     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         blocks.forEach { block ->
             when (block) {
                 is Block.Heading -> Text(
-                    annotate(block.text, Color(0xFF007AFF)),
+                    annotate(block.text, Color(0xFF007AFF), repoFull),
                     fontSize = when (block.level) {
                         1 -> 22.sp
                         2 -> 19.sp
@@ -300,7 +356,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                     modifier = Modifier.padding(top = if (block.level <= 2) 6.dp else 0.dp),
                 )
                 is Block.Paragraph -> LinkText(
-                    annotate(block.text, Color(0xFF007AFF)),
+                    annotate(block.text, Color(0xFF007AFF), repoFull),
                     fontSize = 15.sp, lineHeight = 23.sp,
                     onLink = onLink,
                 )
@@ -324,7 +380,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                             .background(Color.Black.copy(alpha = 0.18f)),
                     )
                     LinkText(
-                        annotate(block.text, Color(0xFF007AFF)),
+                        annotate(block.text, Color(0xFF007AFF), repoFull),
                         fontSize = 14.sp, lineHeight = 21.sp,
                         color = secondaryText,
                         onLink = onLink,
@@ -341,7 +397,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                                 color = secondaryText,
                             )
                             LinkText(
-                                annotate(item, Color(0xFF007AFF)),
+                                annotate(item, Color(0xFF007AFF), repoFull),
                                 fontSize = 15.sp, lineHeight = 23.sp,
                                 onLink = onLink,
                                 modifier = Modifier.weight(1f),
@@ -372,7 +428,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                             block.header.forEachIndexed { c, cell ->
                                 Box(Modifier.weight(weights[c]).padding(horizontal = 10.dp, vertical = 8.dp)) {
                                     LinkText(
-                                        annotate(cell, Color(0xFF007AFF)),
+                                        annotate(cell, Color(0xFF007AFF), repoFull),
                                         fontSize = 13.sp, lineHeight = 18.sp,
                                         onLink = onLink,
                                         color = secondaryText,
@@ -387,7 +443,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                                 (0 until colCount).forEach { c ->
                                     Box(Modifier.weight(weights[c]).padding(horizontal = 10.dp, vertical = 8.dp)) {
                                         LinkText(
-                                            annotate(row.getOrElse(c) { "" }, Color(0xFF007AFF)),
+                                            annotate(row.getOrElse(c) { "" }, Color(0xFF007AFF), repoFull),
                                             fontSize = 13.sp, lineHeight = 18.sp,
                                             onLink = onLink,
                                         )
