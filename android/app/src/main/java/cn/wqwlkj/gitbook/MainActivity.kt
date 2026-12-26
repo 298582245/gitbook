@@ -110,6 +110,7 @@ private enum class SectionTab(val label: String) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installCrashLogger()
         App.context = applicationContext
         Resources.init(assets)
         cn.wqwlkj.gitbook.data.WatchWorker.ensure(this)
@@ -135,6 +136,28 @@ class MainActivity : ComponentActivity() {
             GitBookTheme {
                 Shell()
             }
+        }
+    }
+
+    /**
+     * 崩溃记录器：任何未捕获异常的完整堆栈写进 files/crash_log.txt（保留最近 5 次），
+     * 供闪退后回溯定位。默认 handler 照常执行（系统仍会弹「应用已停止」）。
+     */
+    private fun installCrashLogger() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching {
+                val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.CHINA)
+                    .format(java.util.Date())
+                val entry = "==== $stamp  thread=${thread.name} ====\n" +
+                    android.util.Log.getStackTraceString(error) + "\n"
+                val file = java.io.File(filesDir, "crash_log.txt")
+                val old = if (file.length() > 500_000) "" else file.readText()
+                // 只保留最近 5 次：按 "==== " 分段后从尾部截取
+                val trimmed = (old + entry).split("==== ").takeLast(5).joinToString("==== ")
+                file.writeText(trimmed)
+            }
+            previous?.uncaughtException(thread, error)
         }
     }
 
