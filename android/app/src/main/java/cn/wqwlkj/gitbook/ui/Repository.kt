@@ -557,11 +557,6 @@ private fun CommitsContent(project: Project, onPush: (Route) -> Unit) {
                     }
                 }
             }
-            if (loading) item {
-                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                }
-            }
             failure?.let { err -> item { ErrorLine(err) { scope.launch { loadCommits() } } } }
             items(values.size) { index ->
                 val entry = values[index]
