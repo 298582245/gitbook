@@ -477,8 +477,9 @@ private fun CommitsContent(project: Project, onPush: (Route) -> Unit) {
     var failure by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var branch by remember { mutableStateOf(RepoSession.commitBranches[project.id] ?: "") }
-    androidx.compose.runtime.SideEffect { RepoSession.commitBranches[project.id] = branch }
+    // 分支状态与源码页共用 RepoSession.branches：源码里切了分支，动态跟着切
+    var branch by remember { mutableStateOf(RepoSession.branches[project.id] ?: "") }
+    androidx.compose.runtime.SideEffect { RepoSession.branches[project.id] = branch }
     var branchNames by remember { mutableStateOf<List<String>>(emptyList()) }
     var branchMenu by remember { mutableStateOf(false) }
 
@@ -514,10 +515,7 @@ private fun CommitsContent(project: Project, onPush: (Route) -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 ) {
-                    Text(
-                        "最近提交", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = secondaryText,
-                    )
-                    Spacer(Modifier.weight(1f))
+                    // 分支选择器放左侧，与源码页同侧
                     Box {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -555,6 +553,10 @@ private fun CommitsContent(project: Project, onPush: (Route) -> Unit) {
                             }
                         }
                     }
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "最近提交", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = secondaryText,
+                    )
                 }
             }
             failure?.let { err -> item { ErrorLine(err) { scope.launch { loadCommits() } } } }
@@ -685,10 +687,8 @@ private fun FileLangBadge(name: String, image: Boolean) {
 object RepoSession {
     /** repoId → 当前页签（README/源码/动态） */
     val modes = androidx.compose.runtime.mutableStateMapOf<String, String>()
-    /** repoId → 当前分支 */
+    /** repoId → 当前分支（源码页与动态页共用：任一处切换，两处同步） */
     val branches = androidx.compose.runtime.mutableStateMapOf<String, String>()
-    /** repoId → 动态页当前分支 */
-    val commitBranches = androidx.compose.runtime.mutableStateMapOf<String, String>()
     /** "repoId:path" → 文件列表首个可见项 */
     val scrolls = androidx.compose.runtime.mutableStateMapOf<String, Int>()
 }
