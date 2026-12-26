@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -86,12 +88,30 @@ private sealed interface Block {
     data class Quote(val text: String) : Block
     data class ListItems(val ordered: Boolean, val items: List<String>) : Block
     data class Table(val header: List<String>, val rows: List<List<String>>) : Block
+    /** 整行都是图片的行（含 README 徽章行），一行最多排 3 个。 */
+    data class Images(val items: List<Img>) : Block
     data object Rule : Block
 }
 
-private val headingRe = Regex("^(#{1,6})\\s+(.*)$")
+/** Markdown 图片项：url 已解析为绝对地址；alt 兼作 SVG 徽章的胶囊文字。 */
+data class Img(val url: String, val alt: String)
+
+/** 相对路径 → 绝对地址；github.com/blob 直链转 raw；base 为空时只认绝对地址。 */
+private fun resolveImageUrl(raw0: String, base: String?): String? {
+    var raw = raw0.trim()
+    if (raw.startsWith("//")) raw = "https:$raw"
+    if (raw.startsWith("https://github.com/") && raw.contains("/blob/")) {
+        raw = raw.replace("https://github.com/", "https://raw.githubusercontent.com/").replace("/blob/", "/")
+    }
+    if (raw.startsWith("http://") || raw.startsWith("https://")) return raw
+    if (base.isNullOrEmpty()) return null
+    return runCatching { java.net.URL(java.net.URL(base), raw).toString() }.getOrNull()
+}
+
+private val headingRe = Regex("^(#{1,6})\\s*(\\S.*)$")
 private val bulletRe = Regex("^([-*+]|\\d{1,3}\\.)\\s+")
 private val ruleRe = Regex("^(-{3,}|\\*{3,}|_{3,})$")
+private val imgLineRe = Regex("!\\[([^\\]]*)\\]\\(([^)\\s]+)\\)")
 /** 表格分隔行：只含 | - : 空格 且至少有一个 -。 */
 private val tableDelimiterRe = Regex("^\\|?[\\s:|-]+$")
 
@@ -110,14 +130,32 @@ private val inlineRe = Regex(
 )
 
 /** 行级解析：HTML 标签与图片剔除后，切成标题/段落/代码块/引用/列表/分隔线。 */
-private fun parse(raw: String): List<Block> {
+private fun parse(raw: String, imageBase: String? = null): List<Block> {
     val cleaned = raw
         .replace(Regex("<[^>\\n]+>"), "")
         .replace(Regex("!\\[[^\\]]*\\]\\([^\\n)]*\\)"), "")
     val blocks = mutableListOf<Block>()
+    // 整行都是图片的行（徽章行等）提前登记，行号与 cleaned 对齐
+    val imageLines = mutableMapOf<Int, List<Img>>()
+    raw.lines().forEachIndexed { idx, l ->
+        val t = l.trim()
+        if (t.isEmpty()) return@forEachIndexed
+        val matches = imgLineRe.findAll(t).toList()
+        if (matches.isNotEmpty() && t.replace(imgLineRe, " ").isBlank()) {
+            val items = matches.mapNotNull { m ->
+                resolveImageUrl(m.groupValues[2], imageBase)?.let { Img(it, m.groupValues[1]) }
+            }
+            if (items.isNotEmpty()) imageLines[idx] = items
+        }
+    }
     val lines = cleaned.lines()
     var i = 0
     while (i < lines.size) {
+        imageLines[i]?.let { items ->
+            blocks.add(Block.Images(items))
+            i += 1
+            continue
+        }
         val t = lines[i].trim()
         when {
             t.isEmpty() -> i += 1
@@ -238,10 +276,10 @@ private fun annotate(text: String, linkColor: Color): AnnotatedString = buildAnn
     if (last < text.length) append(text.substring(last))
 }
 
-/** 「阅读」模式的 README 正文渲染。 */
+/** 「阅读」模式的 README 正文渲染。imageBase：仓库内相对路径图片的解析基准。 */
 @Composable
-fun MarkdownBody(text: String, onLink: (String) -> Unit) {
-    val blocks = remember(text) { parse(text) }
+fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = null) {
+    val blocks = remember(text) { parse(text, imageBase) }
     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         blocks.forEach { block ->
             when (block) {
@@ -338,6 +376,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit) {
                                         fontSize = 13.sp, lineHeight = 18.sp,
                                         onLink = onLink,
                                         color = secondaryText,
+                                        fontWeight = FontWeight.SemiBold,
                                     )
                                 }
                             }
@@ -360,9 +399,51 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit) {
                         }
                     }
                 }
+                is Block.Images -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    block.items.chunked(3).forEach { chunk ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            chunk.forEach { img -> MarkdownImage(img, Modifier.weight(1f)) }
+                        }
+                    }
+                }
                 Block.Rule -> HorizontalDivider(color = Color.Black.copy(alpha = 0.1f))
             }
         }
+    }
+}
+
+/** README 正文图片：位图直接显示（Fit 限高），SVG 徽章等解不了的显示为 alt 文字胶囊。 */
+@Composable
+private fun MarkdownImage(img: Img, modifier: Modifier = Modifier) {
+    var bitmap by remember(img.url) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var failed by remember(img.url) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(img.url) {
+        bitmap = runCatching { Thumbnails.load(img.url, 760) }.getOrNull()
+        if (bitmap == null) failed = true
+    }
+    val loaded = bitmap
+    when {
+        loaded != null -> Box(
+            modifier.height(170.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.foundation.Image(
+                bitmap = loaded,
+                contentDescription = img.alt,
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        failed && img.alt.isNotBlank() -> Box(
+            modifier
+                .clip(RoundedCornerShape(9.dp))
+                .background(mist)
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+        ) {
+            Text(img.alt, fontSize = 12.sp, color = secondaryText, maxLines = 1)
+        }
+        failed -> Box(modifier.height(34.dp))
+        else -> Box(modifier.height(90.dp).clip(RoundedCornerShape(10.dp)).background(mist))
     }
 }
 
@@ -375,6 +456,7 @@ private fun LinkText(
     onLink: (String) -> Unit,
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,
+    fontWeight: FontWeight? = null,
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     Text(
@@ -382,6 +464,7 @@ private fun LinkText(
         fontSize = fontSize,
         lineHeight = lineHeight,
         color = color,
+        fontWeight = fontWeight,
         onTextLayout = { layout = it },
         modifier = modifier.pointerInput(text) {
             detectTapGestures { pos ->

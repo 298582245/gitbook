@@ -438,7 +438,12 @@ private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?
                 content.isNotEmpty() && markdown && !source -> Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(17.dp),
                 ) {
-                    MarkdownBody(tbox.tr(content), onLink = openWeb)
+                    MarkdownBody(
+                        tbox.tr(content),
+                        onLink = openWeb,
+                        imageBase = "https://raw.githubusercontent.com/${project.fullName}/" +
+                            (branch ?: project.defaultBranch ?: "HEAD") + "/",
+                    )
                 }
                 else -> Column(
                     Modifier
