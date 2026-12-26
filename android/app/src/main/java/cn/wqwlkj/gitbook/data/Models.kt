@@ -198,6 +198,7 @@ data class Issue(
     val title: String,
     val user: Account? = null,
     val body: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
     @SerialName("html_url") val htmlUrl: String,
     val pull_request: kotlinx.serialization.json.JsonObject? = null,
     val locked: Boolean = false,

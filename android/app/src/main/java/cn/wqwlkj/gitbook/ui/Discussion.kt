@@ -107,7 +107,12 @@ fun Discussion(project: Project, onPush: (Route) -> Unit, openWeb: (String) -> U
                         ) {
                             Text("○", fontSize = 12.sp, color = Color(0xFF34C759))
                             Text(
-                                "#${issue.number}  ·  ${issue.user?.login ?: "GitHub"}",
+                                buildString {
+                                    append("#${issue.number}  ·  ${issue.user?.login ?: "GitHub"}")
+                                    issue.createdAt?.takeIf { it.isNotBlank() }?.let {
+                                        append("  ·  ${relativeTime(it)}")
+                                    }
+                                },
                                 fontSize = 12.sp, color = secondaryText,
                             )
                             Spacer(Modifier.weight(1f))
@@ -232,8 +237,13 @@ fun ThreadScreen(
             ) {
                 item { Text(tbox.tr(live.title ?: ""), fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                 item {
-                    live.user?.let {
-                        Text(it.login, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = secondaryText)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        live.user?.let {
+                            Text(it.login, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = secondaryText)
+                        }
+                        live.createdAt?.takeIf { it.isNotBlank() }?.let {
+                            Text(relativeTime(it), fontSize = 12.sp, color = secondaryText)
+                        }
                     }
                 }
                 item {
