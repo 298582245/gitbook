@@ -1,6 +1,7 @@
 package cn.wqwlkj.gitbook.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -84,12 +85,23 @@ private sealed interface Block {
     data class Code(val lines: List<String>) : Block
     data class Quote(val text: String) : Block
     data class ListItems(val ordered: Boolean, val items: List<String>) : Block
+    data class Table(val header: List<String>, val rows: List<List<String>>) : Block
     data object Rule : Block
 }
 
 private val headingRe = Regex("^(#{1,6})\\s+(.*)$")
 private val bulletRe = Regex("^([-*+]|\\d{1,3}\\.)\\s+")
 private val ruleRe = Regex("^(-{3,}|\\*{3,}|_{3,})$")
+/** 表格分隔行：只含 | - : 空格 且至少有一个 -。 */
+private val tableDelimiterRe = Regex("^\\|?[\\s:|-]+$")
+
+/** 表格行拆列：按未被转义的 | 切分，\| 还原成 |。 */
+private fun tableCells(line: String): List<String> {
+    var s = line.trim()
+    if (s.startsWith("|")) s = s.substring(1)
+    if (s.endsWith("|") && !s.endsWith("\\|")) s = s.substring(0, s.length - 1)
+    return s.split(Regex("(?<!\\\\)\\|")).map { it.trim().replace("\\|", "|") }
+}
 private val inlineRe = Regex(
     "(\\*\\*|__)([^*_\\n]+?)\\1" +      // **粗体** / __粗体__
         "|(?<!\\*)\\*([^*\\n]+?)\\*(?!\\*)" + // *斜体*
@@ -141,6 +153,21 @@ private fun parse(raw: String): List<Block> {
                 i += 1
             }
 
+            // 表格：当前行含 | 且下一行是分隔行（如 |---|---|）
+            t.contains('|') && i + 1 < lines.size && tableDelimiterRe.matches(lines[i + 1].trim()) &&
+                lines[i + 1].contains('-') -> {
+                val header = tableCells(t)
+                i += 2
+                val rows = mutableListOf<List<String>>()
+                while (i < lines.size) {
+                    val l = lines[i].trim()
+                    if (l.isEmpty() || !l.contains('|')) break
+                    rows.add(tableCells(l))
+                    i += 1
+                }
+                if (header.any { it.isNotEmpty() }) blocks.add(Block.Table(header, rows))
+            }
+
             bulletRe.containsMatchIn(t) -> {
                 val ordered = t.first().isDigit()
                 val items = mutableListOf<String>()
@@ -170,6 +197,7 @@ private fun parse(raw: String): List<Block> {
                 while (i < lines.size) {
                     val l = lines[i].trim()
                     if (l.isEmpty() || l.startsWith("#") || l.startsWith("```") || l.startsWith(">") ||
+                        l.startsWith("|") ||
                         ruleRe.matches(l) || bulletRe.containsMatchIn(l)
                     ) break
                     para.add(l)
@@ -277,6 +305,55 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit) {
                                 onLink = onLink,
                                 modifier = Modifier.weight(1f),
                             )
+                        }
+                    }
+                }
+                is Block.Table -> {
+                    // 列宽按各列最大文字长度加权（最小 1），避免某一列挤成一条
+                    val colCount = block.header.size
+                    val weights = (0 until colCount).map { c ->
+                        val longest = (sequenceOf(block.header[c]) + block.rows.asSequence().mapNotNull { it.getOrNull(c) })
+                            .maxOfOrNull { it.length } ?: 1
+                        maxOf(longest, 1).toFloat()
+                    }
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(paper)
+                            .border(
+                                0.5.dp,
+                                Color.Black.copy(alpha = 0.1f),
+                                RoundedCornerShape(10.dp),
+                            ),
+                    ) {
+                        Row(Modifier.fillMaxWidth().background(mist)) {
+                            block.header.forEachIndexed { c, cell ->
+                                Box(Modifier.weight(weights[c]).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                    LinkText(
+                                        annotate(cell, Color(0xFF007AFF)),
+                                        fontSize = 13.sp, lineHeight = 18.sp,
+                                        onLink = onLink,
+                                        color = secondaryText,
+                                    )
+                                }
+                            }
+                        }
+                        block.rows.forEachIndexed { r, row ->
+                            HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                            Row(Modifier.fillMaxWidth()) {
+                                (0 until colCount).forEach { c ->
+                                    Box(Modifier.weight(weights[c]).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                        LinkText(
+                                            annotate(row.getOrElse(c) { "" }, Color(0xFF007AFF)),
+                                            fontSize = 13.sp, lineHeight = 18.sp,
+                                            onLink = onLink,
+                                        )
+                                    }
+                                }
+                            }
+                            if (r == block.rows.lastIndex)
+                                HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
                         }
                     }
                 }
