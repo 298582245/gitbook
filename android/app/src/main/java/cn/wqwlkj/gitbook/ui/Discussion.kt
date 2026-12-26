@@ -209,11 +209,11 @@ fun ThreadScreen(
         TitleBar("#${issue.number}", onBack = onBack, trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 WatchBell(project.fullName, issue.number, title = live.title, known = live.comments)
+                // 顶栏翻译只管标题与正文：评论量大，自动翻译会卡，评论走每条自己的按钮
                 TranslateAction(tbox) {
                     buildList {
                         live.title?.takeIf { it.isNotBlank() }?.let(::add)
                         live.body?.takeIf { it.isNotBlank() }?.let(::add)
-                        replies.forEach { if (it.text.isNotBlank()) add(it.text) }
                     }
                 }
             }
@@ -251,6 +251,32 @@ fun ThreadScreen(
                 item { Text("评论", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
                 items(replies.size) { index ->
                     val reply = replies[index]
+                    val cs = rememberCoroutineScope()
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    var commentTr by remember(reply.id) { mutableStateOf<String?>(null) }
+                    var trBusy by remember(reply.id) { mutableStateOf(false) }
+
+                    fun translateComment() {
+                        if (trBusy) return
+                        if (commentTr != null) { commentTr = null; return }
+                        val body = reply.text
+                        if (body.isBlank() || !cn.wqwlkj.gitbook.data.Translation.needsTranslate(body)) return
+                        trBusy = true
+                        cs.launch {
+                            val result = cn.wqwlkj.gitbook.data.Translation.translate(body)
+                            trBusy = false
+                            if (result != null) {
+                                commentTr = result
+                            } else {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "翻译失败：" + (cn.wqwlkj.gitbook.data.Translation.lastError ?: "未知原因"),
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    }
+
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(
@@ -260,6 +286,17 @@ fun ThreadScreen(
                                 Picture(reply.user?.avatar, Modifier.fillMaxSize(), limit = 80)
                             }
                             Text(reply.user?.login ?: "GitHub", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                when {
+                                    trBusy -> "译…"
+                                    commentTr != null -> "原文"
+                                    else -> "译"
+                                },
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (trBusy) secondaryText else pop,
+                                modifier = Modifier.clickable(enabled = !trBusy) { translateComment() },
+                            )
                             Spacer(Modifier.weight(1f))
                             Text(
                                 (reply.createdAt ?: "").take(10), fontSize = 12.sp, color = secondaryText,
@@ -267,7 +304,7 @@ fun ThreadScreen(
                             )
                         }
                         androidx.compose.foundation.text.selection.SelectionContainer {
-                            Text(tbox.tr(reply.text), fontSize = 14.sp, lineHeight = 20.sp)
+                            Text(commentTr ?: reply.text, fontSize = 14.sp, lineHeight = 20.sp)
                         }
                         HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
                     }
