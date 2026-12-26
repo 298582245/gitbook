@@ -219,14 +219,14 @@ private fun annotate(text: String, linkColor: Color): AnnotatedString = buildAnn
         when {
             g[2].isNotEmpty() -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(g[2]) }
             g[3].isNotEmpty() -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(g[3]) }
-            g[5].isNotEmpty() -> withStyle(
+            g[4].isNotEmpty() -> withStyle(
                 SpanStyle(fontFamily = FontFamily.Monospace, background = Color(0x12000000)),
-            ) { append(g[5]) }
-            g[6].isNotEmpty() -> {
-                pushStringAnnotation("URL", g[7])
+            ) { append(g[4]) }
+            g[5].isNotEmpty() -> {
+                pushStringAnnotation("URL", g[6])
                 withStyle(
                     SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline),
-                ) { append(g[6]) }
+                ) { append(g[5]) }
                 pop()
             }
         }
