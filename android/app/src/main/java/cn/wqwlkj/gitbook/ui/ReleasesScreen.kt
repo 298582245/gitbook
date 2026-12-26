@@ -44,20 +44,9 @@ import cn.wqwlkj.gitbook.data.Project
 import cn.wqwlkj.gitbook.data.Release
 import cn.wqwlkj.gitbook.data.userMessage
 
-/** 东八区时间显示（与热榜一致）。 */
-private fun releaseDate(iso: String?): String {
-    if (iso.isNullOrEmpty()) return ""
-    return runCatching {
-        val parser = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
-            timeZone = java.util.TimeZone.getTimeZone("UTC")
-        }
-        val date = parser.parse(iso) ?: return ""
-        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).apply {
-            timeZone = java.util.TimeZone.getTimeZone("GMT+08:00")
-        }
-        fmt.format(date)
-    }.getOrDefault("")
-}
+/** Release 时间显示：复用全局相对时间格式（今天时:分 / 昨天 / N天前 / 完整日期）。 */
+private fun releaseDate(iso: String?): String =
+    if (iso.isNullOrEmpty()) "" else relativeTime(iso)
 
 /** Releases 列表页。 */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)

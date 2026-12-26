@@ -455,7 +455,8 @@ fun WatchBell(repoFull: String, number: Int = 0, title: String = "", known: Int 
                     ) != android.content.pm.PackageManager.PERMISSION_GRANTED
                 ) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                 watching = cn.wqwlkj.gitbook.data.WatchStore.toggle(repoFull, number, title, known)
-                if (number > 0) cn.wqwlkj.gitbook.data.WatchWorker.ensure(context)
+                // 订阅（仓库或议题）都要确保后台轮询已排上：此前仓库订阅没排任务导致收不到通知
+                cn.wqwlkj.gitbook.data.WatchWorker.ensure(context)
                 android.widget.Toast.makeText(
                     context,
                     if (watching) "已开启通知，有新动态会提醒你" else "已关闭通知",
