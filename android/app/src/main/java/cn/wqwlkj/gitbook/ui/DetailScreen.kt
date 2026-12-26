@@ -269,6 +269,10 @@ fun DetailScreen(
                                 Text(it, fontSize = 12.sp, color = secondaryText)
                             }
                         }
+                        Text(
+                            repo.fullName + if (repo.date.isEmpty()) "" else "  ·  更新于 ${repo.date}",
+                            fontSize = 12.sp, color = secondaryText,
+                        )
                     }
 
                     // GitHub Star 行：未登录跳登录页，已登录查询/切换标星
@@ -351,10 +355,6 @@ fun DetailScreen(
                             Spacer(Modifier.weight(1f))
                             Text("›", fontSize = 18.sp, color = Color.Black.copy(alpha = 0.3f))
                         }
-                        Text(                            repo.fullName + if (repo.date.isEmpty()) "" else "  ·  更新于 ${repo.date}",
-                            fontSize = 12.sp, color = secondaryText,
-                            modifier = Modifier.padding(bottom = 8.dp),
-                        )
                         if (failure != null) {
                             TextButton(onClick = { failure = null; scope.launch { refreshWork() } }) {
                                 Text("$failure  重试", fontSize = 12.sp)
