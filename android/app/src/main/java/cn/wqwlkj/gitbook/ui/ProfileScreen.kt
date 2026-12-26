@@ -45,7 +45,7 @@ private val menuRows = listOf(
     ProfileRow("通知关注", "watches", Icons.Filled.NotificationsActive),
     ProfileRow("通知记录", "notifications", Icons.Filled.Notifications),
     ProfileRow("浏览记录", "history", Icons.Filled.History),
-    ProfileRow("关注的作者", "following", Icons.Filled.Person),
+    ProfileRow("我的关注", "following", Icons.Filled.Person),
 )
 
 private val prefRows = listOf(

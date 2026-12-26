@@ -2,6 +2,7 @@ package cn.wqwlkj.gitbook.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +37,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,7 +71,7 @@ fun CollectionScreen(kind: String, onBack: () -> Unit, onPush: (Route) -> Unit, 
             EmptyState(title = "暂无$title", description = "去发现页看看喜欢的开源项目吧。")
         } else {
             LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-                items(projects, key = { it.id }) { p ->
+                itemsIndexed(projects, key = { _, it -> it.id }) { index, p ->
                     SwipeRow(
                         label = "删除",
                         confirmTitle = "删除这条记录？",
@@ -99,6 +102,12 @@ fun CollectionScreen(kind: String, onBack: () -> Unit, onPush: (Route) -> Unit, 
                             )
                         }
                     }
+                    if (index < projects.lastIndex) {
+                        HorizontalDivider(
+                            color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp,
+                            modifier = Modifier.padding(start = 16.dp),
+                        )
+                    }
                 }
             }
         }
@@ -125,13 +134,13 @@ fun FollowingScreen(onBack: () -> Unit, onPush: (Route) -> Unit, onTodo: (String
     val data by Library.shared.data.collectAsState()
     var openKey by remember { mutableStateOf<Any?>(null) }
     Column(Modifier.fillMaxSize().background(paper)) {
-        TitleBar("关注的作者", onBack = onBack)
+        TitleBar("我的关注", onBack = onBack)
         val authors = data.following
         if (authors.isEmpty()) {
             EmptyState("还没有关注的作者", "在项目详情里关注作者，之后就能在这里找到。")
         } else {
             LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-                items(authors, key = { it.id }) { account ->
+                itemsIndexed(authors, key = { _, it -> it.id }) { index, account ->
                     // 仅本机关注可左滑取消；GitHub 同步的关注需在 GitHub 操作
                     if (data.followed.contains(account.id)) {
                         SwipeRow(
@@ -148,6 +157,12 @@ fun FollowingScreen(onBack: () -> Unit, onPush: (Route) -> Unit, onTodo: (String
                         }
                     } else {
                         AuthorRow(account) { onPush(Route.Author(account, null)) }
+                    }
+                    if (index < authors.lastIndex) {
+                        HorizontalDivider(
+                            color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp,
+                            modifier = Modifier.padding(start = 16.dp),
+                        )
                     }
                 }
             }
