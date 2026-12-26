@@ -23,6 +23,26 @@ val tonePink = Color(0xFFFF2D55)
 val toneCyan = Color(0xFF32ADE6)
 val cardTones = listOf(toneIndigo, toneTeal, toneBlue, toneOrange, tonePurple, toneMint, tonePink, toneCyan)
 
+/**
+ * 相对时间显示：今天 → HH:mm；昨天 → 昨天 HH:mm；7 天内 → N天前 HH:mm；
+ * 更早 → yyyy-MM-dd HH:mm。输入 GitHub ISO 时间（UTC），失败回退原样前 16 位。
+ */
+fun relativeTime(iso: String): String {
+    val t = runCatching {
+        java.time.Instant.parse(iso)
+            .atZone(java.time.ZoneId.systemDefault())
+            .toLocalDateTime()
+    }.getOrNull() ?: return iso.take(16).replace('T', ' ')
+    val hm = t.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+    val days = java.time.temporal.ChronoUnit.DAYS.between(t.toLocalDate(), java.time.LocalDate.now())
+    return when {
+        days <= 0L -> hm
+        days == 1L -> "昨天 $hm"
+        days < 7L -> "${days}天前 $hm"
+        else -> t.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+    }
+}
+
 /** App 全局主题：MD3 组件全部对齐 App 配色——强调一律品牌红，所有容器/菜单/弹窗纯白，禁用 MD3 默认紫。 */
 @Composable
 fun GitBookTheme(content: @Composable () -> Unit) {

@@ -580,7 +580,7 @@ private fun CommitsContent(project: Project, onPush: (Route) -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(entry.commit.author?.name ?: "GitHub", fontSize = 12.sp, color = secondaryText)
                         Text(
-                            (entry.commit.author?.date ?: "").take(10),
+                            relativeTime(entry.commit.author?.date ?: ""),
                             fontSize = 12.sp, color = secondaryText,
                             modifier = Modifier.padding(start = 8.dp),
                         )
