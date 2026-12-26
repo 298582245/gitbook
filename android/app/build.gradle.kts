@@ -14,8 +14,8 @@ android {
         // 发版时更新版本号，并在仓库根目录 VERSIONS.md 登记一行
         minSdk = 28
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.2.2"
+        versionCode = 5
+        versionName = "0.2.3"
     }
 
     buildTypes {
