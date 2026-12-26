@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.wqwlkj.gitbook.data.Commit
@@ -578,7 +579,14 @@ private fun CommitsContent(project: Project, onPush: (Route) -> Unit) {
                         fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 4,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(entry.commit.author?.name ?: "GitHub", fontSize = 12.sp, color = secondaryText)
+                        // 昵称限宽省略：超长不把时间和 sha 挤出去
+                        Text(
+                            entry.commit.author?.name ?: "GitHub",
+                            fontSize = 12.sp, color = pop,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
                         Text(
                             relativeTime(entry.commit.author?.date ?: ""),
                             fontSize = 12.sp, color = secondaryText,

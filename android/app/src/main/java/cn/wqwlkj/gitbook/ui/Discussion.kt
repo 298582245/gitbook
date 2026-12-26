@@ -299,7 +299,7 @@ fun ThreadScreen(
                             )
                             Spacer(Modifier.weight(1f))
                             Text(
-                                (reply.createdAt ?: "").take(10), fontSize = 12.sp, color = secondaryText,
+                                relativeTime(reply.createdAt ?: ""), fontSize = 12.sp, color = secondaryText,
                                 modifier = Modifier.clickable { reply.htmlUrl?.let { openWeb(it) } },
                             )
                         }
