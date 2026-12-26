@@ -214,23 +214,25 @@ private fun Shell() {
     }
 
     LaunchedEffect(App.launchTarget) {
-        // 通知栏点击跳转：议题 → 议题详情，仓库 → 项目详情（通知同时标为已读）
+        // 通知栏点击跳转：先垫一层仓库详情页（返回时先回到仓库），议题再压议题页
         val target = App.launchTarget ?: return@LaunchedEffect
         App.launchTarget = null
         val project = cn.wqwlkj.gitbook.data.Project(fullName = target.repoFull)
-        val route = if (target.number > 0) {
-            Route.Thread(
-                project,
-                cn.wqwlkj.gitbook.data.Issue(
-                    number = target.number,
-                    comments = 0,
-                    title = target.title,
-                    body = null,
-                    htmlUrl = "https://github.com/${target.repoFull}/issues/${target.number}",
+        path.add(Route.Detail(project))
+        if (target.number > 0) {
+            path.add(
+                Route.Thread(
+                    project,
+                    cn.wqwlkj.gitbook.data.Issue(
+                        number = target.number,
+                        comments = 0,
+                        title = target.title,
+                        body = null,
+                        htmlUrl = "https://github.com/${target.repoFull}/issues/${target.number}",
+                    ),
                 ),
             )
-        } else Route.Detail(project)
-        path.add(route)
+        }
     }
 
     LaunchedEffect(Unit) {
