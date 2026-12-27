@@ -147,6 +147,7 @@ fun ThreadScreen(
     issue: Issue,
     onBack: () -> Unit,
     onTodo: (String) -> Unit,
+    onPush: (Route) -> Unit = {},
     openWeb: (String) -> Unit,
     onNeedLogin: () -> Unit = {},
 ) {
@@ -238,8 +239,20 @@ fun ThreadScreen(
                 item { Text(tbox.tr(live.title ?: ""), fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        live.user?.let {
-                            Text(it.login, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = secondaryText)
+                        live.user?.let { u ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.clickable { onPush(Route.Author(u, project)) },
+                            ) {
+                                Box(
+                                    Modifier.size(26.dp).clip(CircleShape).background(mist),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Picture(u.avatar, Modifier.fillMaxSize(), limit = 80)
+                                }
+                                Text(u.login, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = secondaryText)
+                            }
                         }
                         live.createdAt?.takeIf { it.isNotBlank() }?.let {
                             Text(relativeTime(it), fontSize = 12.sp, color = secondaryText)
@@ -249,11 +262,9 @@ fun ThreadScreen(
                 item {
                     val body = live.body ?: ""
                     androidx.compose.foundation.text.selection.SelectionContainer {
-                        if (body.isNotBlank() && body !in tbox.map) {
-                            // 原文按 Markdown 渲染；有译文时显示纯文本译文
-                            MarkdownBody(body, onLink = openWeb, repoFull = project.fullName)
-                        } else {
-                            Text(tbox.tr(body).take(14000), fontSize = 14.sp, lineHeight = 20.sp)
+                        if (body.isNotBlank()) {
+                            // 原文/译文统一按 Markdown 渲染（翻译走行级结构保留）
+                            MarkdownBody(tbox.tr(body), onLink = withUserLinks(onPush, openWeb), repoFull = project.fullName)
                         }
                     }
                 }
@@ -296,12 +307,25 @@ fun ThreadScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(
-                                Modifier.size(26.dp).clip(CircleShape).background(mist),
+                                Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(mist)
+                                    .clickable(enabled = reply.user != null) {
+                                        reply.user?.let { onPush(Route.Author(it, project)) }
+                                    },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Picture(reply.user?.avatar, Modifier.fillMaxSize(), limit = 80)
                             }
-                            Text(reply.user?.login ?: "GitHub", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                reply.user?.login ?: "GitHub",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable(enabled = reply.user != null) {
+                                    reply.user?.let { onPush(Route.Author(it, project)) }
+                                },
+                            )
                             Text(
                                 when {
                                     trBusy -> "译…"
@@ -320,11 +344,9 @@ fun ThreadScreen(
                             )
                         }
                         androidx.compose.foundation.text.selection.SelectionContainer {
-                            if (commentTr == null && reply.text.isNotBlank()) {
-                                // 原文按 Markdown 渲染；翻译后显示纯文本译文
-                                MarkdownBody(reply.text, onLink = openWeb, repoFull = project.fullName)
-                            } else {
-                                Text(commentTr ?: reply.text, fontSize = 14.sp, lineHeight = 20.sp)
+                            if (reply.text.isNotBlank()) {
+                                // 原文/译文统一按 Markdown 渲染（翻译走行级结构保留）
+                                MarkdownBody(commentTr ?: reply.text, onLink = withUserLinks(onPush, openWeb), repoFull = project.fullName)
                             }
                         }
                         HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)

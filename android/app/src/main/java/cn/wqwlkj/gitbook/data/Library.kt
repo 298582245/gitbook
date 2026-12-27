@@ -80,7 +80,7 @@ data class LibraryData(
 
 /** 本机资料存储，对应 Swift 的 Library。单例，JSON 落盘在 filesDir/library.json。 */
 class Library private constructor() {
-    private val file = File(App.context.filesDir, "library.json")
+    private val file: File by lazy { File(App.context.filesDir, "library.json") }
     private var readFailed = false
 
     /** 账号切换代际，对应 iOS 的 connectionID；变更后触发关注列表重新同步。 */

@@ -51,7 +51,7 @@ object DownloadCenter {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
     private val jobs = ConcurrentHashMap<String, Job>()
-    private val file = File(App.context.filesDir, "download_history.json")
+    private val file: File by lazy { File(App.context.filesDir, "download_history.json") }
 
     init {
         // 启动时恢复历史；上次进行中的任务标记为中断，点击可重试

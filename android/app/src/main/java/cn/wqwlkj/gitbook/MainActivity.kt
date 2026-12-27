@@ -357,6 +357,7 @@ private fun Shell() {
                         issue = route.issue,
                         onBack = onBack,
                         onTodo = { todo(it) },
+                        onPush = onPush,
                         openWeb = ::openWeb,
                         onNeedLogin = { path.add(Route.Account) },
                     )

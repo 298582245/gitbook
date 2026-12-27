@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,9 +13,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -34,10 +40,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cn.wqwlkj.gitbook.data.Account
 import cn.wqwlkj.gitbook.data.Project
+import kotlinx.coroutines.launch
 
 /** README 解析，对应 Repository.swift 的 Readme 枚举。 */
 object Readme {
@@ -83,7 +92,7 @@ object Readme {
 /** 「阅读」模式的 Markdown 块。 */
 private sealed interface Block {
     data class Heading(val level: Int, val text: String) : Block
-    data class Paragraph(val text: String) : Block
+    data class Paragraph(val text: String, val center: Boolean = false) : Block
     data class Code(val lines: List<String>) : Block
     data class Quote(val text: String) : Block
     data class ListItems(val ordered: Boolean, val items: List<String>) : Block
@@ -116,6 +125,15 @@ private val imgLineRe = Regex("!\\[([^\\]]*)\\]\\(([^)\\s]+)\\)")
 private val tableDelimiterRe = Regex("^\\|?[\\s:|-]+$")
 /** GFM 任务列表前缀：- [ ] / - [x] */
 private val taskListRe = Regex("^\\[( |x|X)\\]\\s*")
+/** HTML 图片标签（议题正文常见，可跨多行）：提取 src。 */
+private val imgTagRe = Regex("<img\\b[^>]*?\\bsrc=[\"']([^\"']+)[\"'][^>]*>", RegexOption.IGNORE_CASE)
+
+/** <img src="..."> 标签统一转成独立行的 ![](src)，交给既有 Markdown 图片管线渲染。 */
+private fun normalizeImageTags(raw: String): String =
+    imgTagRe.replace(raw) { m ->
+        val src = m.groupValues[1].trim()
+        if (src.isEmpty()) "" else "\n\n![]($src)\n\n"
+    }
 
 /** 表格行拆列：按未被转义的 | 切分，\| 还原成 |。 */
 private fun tableCells(line: String): List<String> {
@@ -156,8 +174,70 @@ private fun emoji(text: String): String =
         emojiMap[m.value.trim(':')] ?: m.value
     }
 
-/** 行级解析：HTML 标签与图片剔除后，切成标题/段落/代码块/引用/列表/分隔线。 */
-private fun parse(raw: String, imageBase: String? = null): List<Block> {
+/** 居中段落行标记（prep 阶段由 <p align="center"> 改写而来）。 */
+private const val CMARK = "\u0001C\u0001"
+private val htmlTagStrip = Regex("<[^>\\n]+>")
+
+/**
+ * HTML 预处理：把 GitHub README 常见的 HTML 构造重写成等价 Markdown，
+ * 剩下的零散标签由 parse 兜底剔除。顺序敏感：先拆 picture/source，再提图片，
+ * 再处理链接/换行/行内标记/居中段落/表格，最后解实体。
+ */
+private fun prep(raw0: String): String {
+    var s = raw0
+    s = s.replace(Regex("(?i)<source[^>]*>"), "")
+    s = s.replace(Regex("(?i)</?picture>"), "")
+    s = normalizeImageTags(s)
+    // 纯图片链接 <a href>![](x)</a> → ![](x)
+    s = s.replace(Regex("(?i)<a\\s[^>]*>\\s*(!\\[[^\\]]*\\]\\([^)\\s]*\\))\\s*</a>"), "$1")
+    // 其余 <a href="U">t</a> → [t](U)
+    s = s.replace(Regex("(?i)<a\\s[^>]*?href=[\"']([^\"']+)[\"'][^>]*>([^<\\n]*)</a>"), "[$2]($1)")
+    s = s.replace(Regex("(?i)<br\\s*/?>"), "\n")
+    s = s.replace(Regex("(?i)<hr\\s*/?>"), "\n\n---\n\n")
+    s = s.replace(Regex("(?i)</?(b|strong)>"), "**")
+    s = s.replace(Regex("(?i)</?(i|em)>"), "*")
+    s = s.replace(Regex("(?i)</?code>"), "`")
+    // 居中段落：纯文字的包上居中标记；含图片的保持原样（徽章行交给图片管线）
+    s = Regex("(?is)<(p|div)[^>]*align=[\"']center[\"'][^>]*>(.*?)</\\1>").replace(s) { m ->
+        val c = m.groupValues[2].trim()
+        when {
+            c.isEmpty() -> ""
+            c.contains("![") -> c
+            else -> CMARK + c.replace(Regex("\\s*\\n\\s*"), " ")
+        }
+    }
+    s = s.replace(Regex("(?is)</?(p|div)\\b[^>]*>"), "")
+    s = Regex("(?is)<table[^>]*>(.*?)</table>").replace(s) { m -> htmlTableToMd(m.groupValues[1]) }
+    s = s.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+    return s
+}
+
+/** HTML 表格 → Markdown 管道表（单元格内已是 ![]() 图片与文字）。 */
+private fun htmlTableToMd(inner: String): String {
+    val rows = Regex("(?is)<tr[^>]*>(.*?)</tr>").findAll(inner).mapNotNull { r ->
+        val cells = Regex("(?is)<t[dh][^>]*>(.*?)</t[dh]>").findAll(r.groupValues[1]).map { c ->
+            c.groupValues[1].replace("\n", " ")
+                .replace(Regex("\\s+"), " ")
+                .replace(htmlTagStrip, "")
+                .trim()
+        }.toList()
+        if (cells.isEmpty()) null else cells
+    }.toList()
+    if (rows.isEmpty()) return ""
+    val cols = rows.maxOf { it.size }
+    val sb = StringBuilder()
+    rows.forEachIndexed { idx, row ->
+        val full = row + List(cols - row.size) { "" }
+        sb.appendLine(full.joinToString(" | ", "| ", " |"))
+        if (idx == 0) sb.appendLine(List(cols) { "---" }.joinToString(" | ", "| ", " |"))
+    }
+    return sb.toString()
+}
+
+/** 行级解析：HTML 预处理后，切成标题/段落/代码块/引用/列表/表格/分隔线。 */
+private fun parse(raw0: String, imageBase: String? = null): List<Block> {
+    val raw = prep(raw0)
+    val rawLines = raw.lines()
     val cleaned = raw
         .replace(Regex("<[^>\\n]+>"), "")
         .replace(Regex("!\\[[^\\]]*\\]\\([^\\n)]*\\)"), "")
@@ -186,6 +266,11 @@ private fun parse(raw: String, imageBase: String? = null): List<Block> {
         val t = lines[i].trim()
         when {
             t.isEmpty() -> i += 1
+
+            t.startsWith(CMARK) -> {
+                blocks.add(Block.Paragraph(t.removePrefix(CMARK).trim(), center = true))
+                i += 1
+            }
 
             t.startsWith("```") -> {
                 i += 1
@@ -218,16 +303,16 @@ private fun parse(raw: String, imageBase: String? = null): List<Block> {
                 i += 1
             }
 
-            // 表格：当前行含 | 且下一行是分隔行（如 |---|---|）
+            // 表格：当前行含 | 且下一行是分隔行（如 |---|---|）；单元格取预处理原文（保留图片标记）
             t.contains('|') && i + 1 < lines.size && tableDelimiterRe.matches(lines[i + 1].trim()) &&
                 lines[i + 1].contains('-') -> {
-                val header = tableCells(t)
+                val header = tableCells(rawLines[i]).map { it.replace(htmlTagStrip, "") }
                 i += 2
                 val rows = mutableListOf<List<String>>()
                 while (i < lines.size) {
-                    val l = lines[i].trim()
+                    val l = rawLines[i].trim()
                     if (l.isEmpty() || !l.contains('|')) break
-                    rows.add(tableCells(l))
+                    rows.add(tableCells(l).map { it.replace(htmlTagStrip, "") })
                     i += 1
                 }
                 if (header.any { it.isNotEmpty() }) blocks.add(Block.Table(header, rows))
@@ -308,7 +393,8 @@ private fun annotate(text0: String, linkColor: Color, repoFull: String? = null):
             }
             g[7].isNotEmpty() -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(g[7]) }
             g[8].isNotEmpty() -> {
-                pushStringAnnotation("URL", "https://github.com/${g[8]}")
+                // @提及 用内部协议标记，点击进 App 内作者主页（见 withUserLinks）
+                pushStringAnnotation("URL", "gitbook-user://${g[8]}")
                 withStyle(SpanStyle(color = linkColor)) { append("@${g[8]}") }
                 pop()
             }
@@ -332,10 +418,18 @@ private fun annotate(text0: String, linkColor: Color, repoFull: String? = null):
     if (last < text.length) append(text.substring(last))
 }
 
-/** 「阅读」模式的 Markdown 正文渲染。imageBase：仓库内相对路径图片的解析基准；repoFull：#数字 议题引用的解析上下文。 */
+/** Markdown 内链接的统一处理：@提及（gitbook-user:// 前缀）进 App 内作者主页，其余走浏览器。 */
+fun withUserLinks(onPush: (Route) -> Unit, openWeb: (String) -> Unit): (String) -> Unit = { url ->
+    if (url.startsWith("gitbook-user://")) {
+        onPush(Route.Author(Account(login = url.removePrefix("gitbook-user://")), null))
+    } else openWeb(url)
+}
+
+/** 「阅读」模式的 Markdown 正文渲染。imageBase：仓库内相对路径图片的解析基准；repoFull：#数字 议题引用的解析上下文，兼作图片保存的项目名。 */
 @Composable
 fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = null, repoFull: String? = null) {
     val blocks = remember(text) { parse(text, imageBase) }
+    var viewing by remember { mutableStateOf<Img?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         blocks.forEach { block ->
             when (block) {
@@ -359,6 +453,8 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                     annotate(block.text, Color(0xFF007AFF), repoFull),
                     fontSize = 15.sp, lineHeight = 23.sp,
                     onLink = onLink,
+                    textAlign = if (block.center) TextAlign.Center else null,
+                    modifier = if (block.center) Modifier.fillMaxWidth() else Modifier,
                 )
                 is Block.Code -> Text(
                     block.lines.joinToString("\n"),
@@ -406,12 +502,12 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                     }
                 }
                 is Block.Table -> {
-                    // 列宽按各列最大文字长度加权（最小 1），避免某一列挤成一条
+                    // 列宽按各列最大显示宽度（中文算 2）开方加权：长列更宽但差距被压缩，短列不会被挤成一字一行
                     val colCount = block.header.size
                     val weights = (0 until colCount).map { c ->
                         val longest = (sequenceOf(block.header[c]) + block.rows.asSequence().mapNotNull { it.getOrNull(c) })
-                            .maxOfOrNull { it.length } ?: 1
-                        maxOf(longest, 1).toFloat()
+                            .maxOfOrNull { w -> w.sumOf { ch -> if (ch.code >= 0x2E80) 2.0 else 1.0 }.toInt() } ?: 1
+                        kotlin.math.sqrt(maxOf(longest, 1).toDouble()).toFloat()
                     }
                     Column(
                         Modifier
@@ -427,12 +523,9 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                         Row(Modifier.fillMaxWidth().background(mist)) {
                             block.header.forEachIndexed { c, cell ->
                                 Box(Modifier.weight(weights[c]).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                    LinkText(
-                                        annotate(cell, Color(0xFF007AFF), repoFull),
-                                        fontSize = 13.sp, lineHeight = 18.sp,
-                                        onLink = onLink,
-                                        color = secondaryText,
-                                        fontWeight = FontWeight.SemiBold,
+                                    TableCell(
+                                        cell, imageBase, repoFull, onLink, onOpen = { viewing = it },
+                                        color = secondaryText, fontWeight = FontWeight.SemiBold,
                                     )
                                 }
                             }
@@ -442,10 +535,8 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                             Row(Modifier.fillMaxWidth()) {
                                 (0 until colCount).forEach { c ->
                                     Box(Modifier.weight(weights[c]).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                        LinkText(
-                                            annotate(row.getOrElse(c) { "" }, Color(0xFF007AFF), repoFull),
-                                            fontSize = 13.sp, lineHeight = 18.sp,
-                                            onLink = onLink,
+                                        TableCell(
+                                            row.getOrElse(c) { "" }, imageBase, repoFull, onLink, onOpen = { viewing = it },
                                         )
                                     }
                                 }
@@ -458,7 +549,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                 is Block.Images -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     block.items.chunked(3).forEach { chunk ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            chunk.forEach { img -> MarkdownImage(img, Modifier.weight(1f)) }
+                            chunk.forEach { img -> MarkdownImage(img, Modifier.weight(1f), onOpen = { viewing = img }) }
                         }
                     }
                 }
@@ -466,11 +557,149 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
             }
         }
     }
+    viewing?.let { img ->
+        ImageViewDialog(img, repoFull, onDismiss = { viewing = null })
+    }
 }
 
-/** README 正文图片：位图直接显示（Fit 限高），SVG 徽章等解不了的显示为 alt 文字胶囊。 */
+/** 全屏图片预览：黑色底、双指缩放/拖动，右上角保存原图到 Download/GitBook/images/项目名_时间戳.后缀。 */
 @Composable
-private fun MarkdownImage(img: Img, modifier: Modifier = Modifier) {
+private fun ImageViewDialog(img: Img, repoFull: String?, onDismiss: () -> Unit) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var bitmap by remember(img.url) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    androidx.compose.runtime.LaunchedEffect(img.url) {
+        bitmap = runCatching { Thumbnails.load(img.url, 2400) }.getOrNull()
+    }
+    var scale by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    var saving by remember { mutableStateOf(false) }
+
+    fun saveImage() {
+        if (saving) return
+        saving = true
+        scope.launch {
+            val ext = img.url.substringBefore('?').substringAfterLast('.', "").lowercase()
+                .takeIf { it in listOf("png", "jpg", "jpeg", "gif", "webp") } ?: "png"
+            val project = repoFull?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "GitBook"
+            val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US)
+                .format(java.util.Date())
+            val name = "${project}_${stamp}.${ext}"
+            val bytes = Thumbnails.fetchBytes(img.url)
+            val saved = bytes?.let { cn.wqwlkj.gitbook.data.Downloads.save(it, name, cn.wqwlkj.gitbook.data.Downloads.mime(name), "images") }
+            saving = false
+            android.widget.Toast.makeText(
+                context,
+                if (saved != null) "已保存到 Download/GitBook/images/$name" else "保存失败",
+                android.widget.Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black),
+            contentAlignment = Alignment.Center,
+        ) {
+            val loaded = bitmap
+            if (loaded != null) {
+                androidx.compose.foundation.Image(
+                    bitmap = loaded,
+                    contentDescription = img.alt,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(img.url) {
+                            detectTransformGestures { _, pan, zoom, _ ->
+                                scale = (scale * zoom).coerceIn(1f, 6f)
+                                offset = if (scale > 1f) offset + pan else androidx.compose.ui.geometry.Offset.Zero
+                            }
+                        }
+                        // 单击：放大状态下先回到原尺寸，未缩放时直接关闭（习惯操作）
+                        .pointerInput(img.url) {
+                            detectTapGestures {
+                                if (scale > 1f) {
+                                    scale = 1f
+                                    offset = androidx.compose.ui.geometry.Offset.Zero
+                                } else onDismiss()
+                            }
+                        }
+                        .graphicsLayer {
+                            scaleX = scale; scaleY = scale
+                            translationX = offset.x; translationY = offset.y
+                        },
+                )
+            } else {
+                androidx.compose.material3.CircularProgressIndicator(
+                    Modifier.size(30.dp), strokeWidth = 2.dp, color = Color.White,
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = 15.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    "✕", fontSize = 20.sp, color = Color.White,
+                    modifier = Modifier.padding(8.dp).clickable { onDismiss() },
+                )
+                androidx.compose.material3.Icon(
+                    Icons.Filled.Download,
+                    contentDescription = "保存",
+                    tint = if (saving) Color(0x99FFFFFF) else pop,
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Color(0x33FFFFFF))
+                        .clickable(enabled = !saving) { saveImage() }
+                        .padding(6.dp),
+                )
+            }
+        }
+    }
+}
+
+/** 表格单元格：内嵌图片（HTML 表格转换而来）渲染成小图，其余文字走链接文本。 */
+@Composable
+private fun TableCell(
+    cell: String,
+    imageBase: String?,
+    repoFull: String?,
+    onLink: (String) -> Unit,
+    onOpen: (Img) -> Unit,
+    color: Color = Color.Unspecified,
+    fontWeight: FontWeight? = null,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val imgs = imgLineRe.findAll(cell).toList()
+        val text = cell.replace(imgLineRe, "").trim()
+        if (imgs.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                imgs.forEach { m ->
+                    val url = resolveImageUrl(m.groupValues[2], imageBase)
+                    if (url != null) {
+                        val img = Img(url, m.groupValues[1])
+                        MarkdownImage(img, Modifier.weight(imgs.size.toFloat()), onOpen = { onOpen(img) })
+                    }
+                }
+            }
+        }
+        if (text.isNotEmpty()) LinkText(
+            annotate(text, Color(0xFF007AFF), repoFull),
+            fontSize = 13.sp, lineHeight = 18.sp,
+            onLink = onLink,
+            color = color,
+            fontWeight = fontWeight,
+        )
+    }
+}
+
+/** README 正文图片：位图直接显示（Fit 限高），SVG 徽章等解不了的显示为 alt 文字胶囊；点击全屏预览。 */
+@Composable
+private fun MarkdownImage(img: Img, modifier: Modifier = Modifier, onOpen: () -> Unit = {}) {
     var bitmap by remember(img.url) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var failed by remember(img.url) { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(img.url) {
@@ -480,7 +709,7 @@ private fun MarkdownImage(img: Img, modifier: Modifier = Modifier) {
     val loaded = bitmap
     when {
         loaded != null -> Box(
-            modifier.height(170.dp),
+            modifier.height(170.dp).clickable { onOpen() },
             contentAlignment = Alignment.Center,
         ) {
             androidx.compose.foundation.Image(
@@ -513,6 +742,7 @@ private fun LinkText(
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,
     fontWeight: FontWeight? = null,
+    textAlign: TextAlign? = null,
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     Text(
@@ -521,6 +751,7 @@ private fun LinkText(
         lineHeight = lineHeight,
         color = color,
         fontWeight = fontWeight,
+        textAlign = textAlign,
         onTextLayout = { layout = it },
         modifier = modifier.pointerInput(text) {
             detectTapGestures { pos ->

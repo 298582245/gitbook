@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cn.wqwlkj.gitbook.data.Account
 import cn.wqwlkj.gitbook.data.Commit
 import cn.wqwlkj.gitbook.data.DownloadCenter
 import cn.wqwlkj.gitbook.data.GitHub
@@ -69,7 +70,7 @@ fun RepoScreen(project: Project, initial: String, onBack: () -> Unit, onPush: (R
             when (mode) {
                 "源码" -> FileListContent(project, path = "", initialBranch = null, onPush = onPush)
                 "动态" -> CommitsContent(project, onPush = onPush)
-                else -> FileReaderContent(project, file = null, branch = null, openWeb = openWeb)
+                else -> FileReaderContent(project, file = null, branch = null, onPush = onPush, openWeb = openWeb)
             }
         }
     }
@@ -91,7 +92,7 @@ fun RepoFileScreen(
             if (file.folder) {
                 FileListContent(project, path = file.path, initialBranch = branch, onPush = onPush)
             } else {
-                FileReaderContent(project, file = file, branch = branch, openWeb = openWeb)
+                FileReaderContent(project, file = file, branch = branch, onPush = onPush, openWeb = openWeb)
             }
         }
     }
@@ -310,7 +311,7 @@ private fun FileListContent(
 
 /** 文件阅读，对应 FileReader：README 渲染 / 文本 / 图片，大小限制与截断照搬；单文件下载走下载中心。 */
 @Composable
-private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?, openWeb: (String) -> Unit) {
+private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?, onPush: (Route) -> Unit, openWeb: (String) -> Unit) {
     var content by remember { mutableStateOf("") }
     val tbox = remember { TranslationBox() }
     var image by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
@@ -441,7 +442,7 @@ private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?
                 ) {
                     MarkdownBody(
                         tbox.tr(content),
-                        onLink = openWeb,
+                        onLink = withUserLinks(onPush, openWeb),
                         imageBase = "https://raw.githubusercontent.com/${project.fullName}/" +
                             (branch ?: project.defaultBranch ?: "HEAD") + "/",
                         repoFull = project.fullName,

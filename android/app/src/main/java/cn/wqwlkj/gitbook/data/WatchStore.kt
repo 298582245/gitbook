@@ -21,7 +21,8 @@ object WatchStore {
 
     val items = MutableStateFlow<List<Watch>>(emptyList())
 
-    private val file = File(App.context.filesDir, "watches.json")
+    // lazy：类初始化期不触碰 App.context，避免 Worker 先拉起时类被毒化成 NoClassDefFoundError
+    private val file: File by lazy { File(App.context.filesDir, "watches.json") }
 
     init {
         val loaded = runCatching {
@@ -77,7 +78,7 @@ object NotifyLog {
 
     val entries = MutableStateFlow<List<Entry>>(emptyList())
 
-    private val file = File(App.context.filesDir, "notify_log.json")
+    private val file: File by lazy { File(App.context.filesDir, "notify_log.json") }
 
     init {
         val loaded = runCatching {

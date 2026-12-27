@@ -29,7 +29,7 @@ object Thumbnails {
 
         val data: ByteArray? = if (source.startsWith("https://")) {
             val (bytes, status) = ResponseCache.images.load(
-                Http.Request(source), Http::send,
+                Http.Request(source), ::fetchImage,
                 scope = "image", ttl = 604_800, kind = ResponseCache.Kind.IMAGE,
             )
             if (status == 200 && bytes.size < 18_000_000) bytes else null
@@ -41,6 +41,29 @@ object Thumbnails {
         val image = bitmap.asImageBitmap()
         cache.put(key, image)
         image
+    }
+
+    /** 图片专用 HTTP：跟随重定向（github.com 头像、user-attachments 等直链都是 302），最多 5 跳。 */
+    private suspend fun fetchImage(request: Http.Request): Http.Wire {
+        var url = request.url
+        repeat(5) {
+            val step = Http.Request(
+                url, request.method, request.headers, request.body,
+                request.connectTimeout, request.readTimeout,
+            )
+            val wire = Http.send(step)
+            if (wire.code !in setOf(301, 302, 303, 307, 308)) return wire
+            val to = wire.headers["location"] ?: return wire
+            url = runCatching { java.net.URL(java.net.URL(url), to).toString() }.getOrNull() ?: return wire
+        }
+        return Http.send(Http.Request(url, request.method, request.headers, request.body))
+    }
+
+    /** 取图片原始字节（跟随重定向），供保存原图用。非 https 或失败返回 null。 */
+    suspend fun fetchBytes(source: String): ByteArray? = withContext(Dispatchers.IO) {
+        if (!source.startsWith("https://")) return@withContext null
+        val wire = fetchImage(Http.Request(source))
+        if (wire.code == 200 && wire.data.isNotEmpty()) wire.data else null
     }
 
     /** 清空内存缩略图（磁盘部分由 ResponseCache.images.clear() 负责），对应 Swift 的 clear()。 */

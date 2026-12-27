@@ -191,6 +191,14 @@ private fun AuthorRow(account: Account, onClick: () -> Unit) {
 fun AuthorScreen(author: Account, hint: Project?, onBack: () -> Unit, onPush: (Route) -> Unit, onTodo: (String) -> Unit) {
     val data by Library.shared.data.collectAsState()
     val scope = rememberCoroutineScope()
+    // 从 @提及 等入口只有 login 没有头像直链，进来后拉一次用户信息补全
+    var who by remember { mutableStateOf(author) }
+    LaunchedEffect(author.id) {
+        if (who.avatarUrl == null) {
+            runCatching { GitHub.shared.get("users/${author.login}", serializer = Account.serializer()) }
+                .onSuccess { who = it }
+        }
+    }
     var results by remember { mutableStateOf<List<Project>>(emptyList()) }
     var page by remember { mutableIntStateOf(0) }
     var more by remember { mutableStateOf(false) }
@@ -239,8 +247,8 @@ fun AuthorScreen(author: Account, hint: Project?, onBack: () -> Unit, onPush: (R
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AccountBadge(author, 54.dp)
-                Text(author.login, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                AccountBadge(who, 54.dp)
+                Text(who.login, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Spacer(Modifier.weight(1f))
                 hint?.let {
                     FollowChip(it, data, onTodo)

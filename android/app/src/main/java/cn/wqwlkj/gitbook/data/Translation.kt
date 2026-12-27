@@ -51,15 +51,122 @@ object Translation {
         return latin > cjk
     }
 
-    /** 翻译为简体中文；失败返回 null（lastError 带原因）。 */
+    /**
+     * 翻译为简体中文；失败返回 null（lastError 带原因）。
+     * 结构保留策略：先剔除 HTML 标签（<img> 转图片行），再按行翻译——
+     * 代码围栏/纯图片/纯链接行原样跳过，行首 #/>/列表 前缀保留，表格逐格处理；
+     * 行内经 translateInline 保护链接 URL/行内代码/图片，只把纯文本空隙送引擎。
+     */
     suspend fun translate(text: String): String? = withContext(Dispatchers.IO) {
-        val body = text.take(MAX_CHARS)
-        if (body.isBlank()) return@withContext null
+        val source = text.take(MAX_CHARS)
+        if (source.isBlank()) return@withContext null
         val client = ensureReady() ?: return@withContext null
         val m = model ?: return@withContext null
-        runCatching { client.translator.translate(body, m) }
-            .onFailure { lastError = it.userMessage }
-            .getOrNull()
+
+        // <img src> 转成独立图片行；其余 HTML 标签剔除（整段/整行丢给 NMT 会把标签和链接搅碎）
+        val imgRe = Regex("<img\\b[^>]*?\\bsrc=[\"']([^\"']+)[\"'][^>]*>", RegexOption.IGNORE_CASE)
+        val html = imgRe.replace(source) { tag ->
+            val src = tag.groupValues[1].trim()
+            if (src.isEmpty()) "" else "\n\n![]($src)\n\n"
+        }.replace(Regex("<[^>\\n]+>"), "")
+
+        val prefixRe = Regex("^(#{1,6}\\s+|>\\s*|[-*+]\\s+|\\d{1,3}[.)]\\s+)")
+        val pureImageRe = Regex("^!\\[[^\\]]*\\]\\([^)\\s]+\\)$")
+        val pureLinkRe = Regex("^https?://\\S+$")
+        var inFence = false
+        val out = mutableListOf<String>()
+        for (line in html.lines()) {
+            val t = line.trim()
+            if (t.startsWith("```") || t.startsWith("~~~")) {
+                inFence = !inFence
+                out.add(line)
+                continue
+            }
+            if (inFence || t.isEmpty() || !needsTranslate(t) ||
+                pureImageRe.matches(t) || pureLinkRe.matches(t)
+            ) {
+                out.add(line)
+                continue
+            }
+            if (t.startsWith("|")) {
+                // 表格行：按 | 拆格逐格翻，分隔行(---)自动因 needsTranslate 跳过
+                val cells = mutableListOf<String>()
+                var failed = false
+                for (cell in t.split("|")) {
+                    val c = cell.trim()
+                    if (c.isBlank() || !needsTranslate(c)) {
+                        cells.add(cell)
+                        continue
+                    }
+                    val r = translateInline(c, client, m)
+                    if (r == null) {
+                        failed = true
+                        break
+                    }
+                    cells.add(" $r ")
+                }
+                if (failed) return@withContext null
+                out.add(cells.joinToString("|"))
+                continue
+            }
+            val prefix = prefixRe.find(t)?.value ?: ""
+            val rest = t.removePrefix(prefix)
+            if (rest.isBlank() || !needsTranslate(rest)) {
+                out.add(line)
+                continue
+            }
+            out.add(prefix + (translateInline(rest, client, m) ?: return@withContext null))
+        }
+        out.joinToString("\n")
+    }
+
+    /** 行内结构保护：行内代码/图片原样，链接只翻文字保 URL，粗体递归处理内部，纯文本空隙送引擎。 */
+    private suspend fun translateInline(s: String, client: Foxlet, m: ExternalModel): String? {
+        val spanRe = Regex(
+            "(`[^`\\n]+`" +
+                "|!\\[[^\\]\\n]*\\]\\([^)\\n\\s]*\\)" +
+                "|\\[[^\\]\\n]*\\]\\([^)\\n\\s]*\\)" +
+                "|\\*\\*[^*\\n]+?\\*\\*)",
+        )
+        suspend fun raw(part: String): String? =
+            runCatching { client.translator.translate(part, m) }
+                .onFailure { lastError = it.userMessage }
+                .getOrNull()
+
+        suspend fun plainGap(part: String): String? {
+            val core = part.trim()
+            if (core.isEmpty() || !needsTranslate(core)) return part
+            val lead = part.substringBefore(core)
+            val trail = part.substringAfterLast(core)
+            val r = raw(core) ?: return null
+            return lead + r + trail
+        }
+
+        val sb = StringBuilder()
+        var last = 0
+        for (match in spanRe.findAll(s)) {
+            sb.append(plainGap(s.substring(last, match.range.first)) ?: return null)
+            val span = match.value
+            sb.append(
+                when {
+                    span.startsWith("`") -> span
+                    span.startsWith("![") -> span
+                    span.startsWith("[") -> {
+                        val text = span.substringAfter('[').substringBefore("](")
+                        val url = span.substringAfter("](").removeSuffix(")")
+                        val t = if (needsTranslate(text)) raw(text) ?: return null else text
+                        "[$t]($url)"
+                    }
+                    else -> {
+                        val inner = span.removeSurrounding("**")
+                        "**" + (translateInline(inner, client, m) ?: return null) + "**"
+                    }
+                },
+            )
+            last = match.range.last + 1
+        }
+        sb.append(plainGap(s.substring(last)) ?: return null)
+        return sb.toString()
     }
 
     private suspend fun ensureReady(): Foxlet? {
