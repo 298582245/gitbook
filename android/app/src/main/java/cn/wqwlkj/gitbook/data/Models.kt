@@ -219,6 +219,59 @@ data class Comment(
     val text: String get() = body?.take(14000) ?: "（内容已隐藏）"
 }
 
+/** Pull Request：repos/{owner}/{repo}/pulls 接口（列表不带 diff 统计，详情才带）。 */
+@Serializable
+data class PullRequest(
+    val number: Int,
+    val title: String = "",
+    val state: String = "open", // open / closed
+    val merged: Boolean = false,
+    val draft: Boolean = false,
+    val body: String? = null,
+    val comments: Int = 0,
+    val additions: Int = 0,
+    val deletions: Int = 0,
+    @SerialName("changed_files") val changedFiles: Int = 0,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("html_url") val htmlUrl: String? = null,
+    val user: Account? = null,
+    val head: Ref? = null,
+    val base: Ref? = null,
+) {
+    @Serializable
+    data class Ref(val ref: String = "", val label: String = "")
+
+    val status: String
+        get() = when {
+            merged -> "已合并"
+            draft -> "草稿"
+            state == "closed" -> "已关闭"
+            else -> "开放中"
+        }
+
+    val statusColor: Long
+        get() = when {
+            merged -> 0xFF6F42C1 // GitHub PR 合并紫（品牌色，非 MD3 默认紫）
+            state == "closed" -> 0xFFFF2548
+            else -> 0xFF34C759
+        }
+}
+
+/** Issue timeline 事件：取 cross-referenced 的关联 Pull Request。 */
+@Serializable
+data class TimelineEvent(val event: String = "", val source: Source? = null) {
+    @Serializable
+    data class Source(val issue: LinkedIssue? = null)
+
+    @Serializable
+    data class LinkedIssue(
+        val number: Int = 0,
+        val title: String = "",
+        val state: String = "",
+        val pull_request: kotlinx.serialization.json.JsonObject? = null,
+    )
+}
+
 @Serializable
 data class Branch(val name: String)
 

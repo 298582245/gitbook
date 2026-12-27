@@ -79,6 +79,12 @@ fun Discussion(project: Project, onPush: (Route) -> Unit, openWeb: (String) -> U
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("项目讨论", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text("GitHub Issues", fontSize = 12.sp, color = secondaryText)
+            if (hasIssues) {
+                Text(
+                    "更多 ›", fontSize = 12.sp, color = Color(0xFF007AFF),
+                    modifier = Modifier.clickable { onPush(Route.IssuesHub(project)) },
+                )
+            }
             Spacer(Modifier.weight(1f))
             if (hasIssues) {
                 Text(
@@ -130,11 +136,140 @@ fun Discussion(project: Project, onPush: (Route) -> Unit, openWeb: (String) -> U
                 }
             }
         }
-        if (hasIssues) {
+    }
+}
+
+/** 全部议题 / Pull Requests 双列表页（详情页「更多」进入）。 */
+@Composable
+fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Unit) {
+    var tab by remember { mutableIntStateOf(0) } // 0=议题 1=Pull Requests
+    var issues by remember { mutableStateOf<List<Issue>>(emptyList()) }
+    var pulls by remember { mutableStateOf<List<cn.wqwlkj.gitbook.data.PullRequest>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var failure by remember { mutableStateOf<String?>(null) }
+    var revision by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(project.id, tab, revision) {
+        loading = true
+        failure = null
+        try {
+            if (tab == 0) {
+                issues = GitHub.shared.get<List<Issue>>(
+                    "repos/${project.fullName}/issues",
+                    mapOf("sort" to "updated", "state" to "all", "per_page" to "50"),
+                ).filter { it.pull_request == null }
+            } else {
+                pulls = GitHub.shared.get<List<cn.wqwlkj.gitbook.data.PullRequest>>(
+                    "repos/${project.fullName}/pulls",
+                    mapOf("sort" to "updated", "state" to "all", "per_page" to "50"),
+                )
+            }
+        } catch (e: Exception) {
+            failure = e.userMessage
+        }
+        loading = false
+    }
+
+    Column(Modifier.fillMaxSize().background(paper)) {
+        TitleBar("议题 · ${project.name}", onBack = onBack)
+        // 顶部双 tab
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            modifier = Modifier.padding(horizontal = 17.dp),
+        ) {
+            listOf("议题", "Pull Requests").forEachIndexed { i, label ->
+                Column {
+                    Text(
+                        label,
+                        fontSize = 14.sp,
+                        fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal,
+                        color = if (tab == i) pop else secondaryText,
+                        modifier = Modifier.clickable { tab = i },
+                    )
+                    Box(
+                        Modifier.padding(top = 3.dp).size(24.dp, 2.dp)
+                            .background(if (tab == i) pop else Color.Transparent),
+                    ) {}
+                }
+            }
+            Spacer(Modifier.weight(1f))
             Text(
-                "前往 GitHub 查看全部议题 ↗", fontSize = 12.sp, color = Color(0xFF007AFF),
-                modifier = Modifier.clickable { openWeb("${project.web}/issues") },
+                "↻", fontSize = 17.sp, color = secondaryText,
+                modifier = Modifier.clickable(enabled = !loading) { revision += 1 },
             )
+        }
+        Box(Modifier.weight(1f)) {
+            when {
+                loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                }
+                failure != null -> ErrorLine(failure!!) { revision += 1 }
+                tab == 0 && issues.isEmpty() -> Text(
+                    "没有议题。", fontSize = 14.sp, color = secondaryText,
+                    modifier = Modifier.padding(17.dp),
+                )
+                tab == 1 && pulls.isEmpty() -> Text(
+                    "没有 Pull Requests。", fontSize = 14.sp, color = secondaryText,
+                    modifier = Modifier.padding(17.dp),
+                )
+                else -> LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 17.dp, vertical = 13.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp),
+                ) {
+                    if (tab == 0) {
+                        items(issues.size) { i ->
+                            val issue = issues[i]
+                            Column(
+                                Modifier.fillMaxWidth().clickable { onPush(Route.Thread(project, issue)) },
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(issue.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text("○", fontSize = 12.sp, color = Color(0xFF34C759))
+                                    Text(
+                                        buildString {
+                                            append("#${issue.number}  ·  ${issue.user?.login ?: "GitHub"}")
+                                            issue.createdAt?.takeIf { it.isNotBlank() }?.let { append("  ·  ${relativeTime(it)}") }
+                                        },
+                                        fontSize = 12.sp, color = secondaryText,
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    Text("💬 ${issue.comments}", fontSize = 12.sp, color = secondaryText)
+                                }
+                            }
+                            HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                        }
+                    } else {
+                        items(pulls.size) { i ->
+                            val pr = pulls[i]
+                            Column(
+                                Modifier.fillMaxWidth().clickable { onPush(Route.PullRequest(project, pr.number)) },
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(pr.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text("⇄", fontSize = 12.sp, color = Color(pr.statusColor))
+                                    Text(
+                                        buildString {
+                                            append("#${pr.number}  ·  ${pr.user?.login ?: "GitHub"}")
+                                            pr.createdAt?.takeIf { it.isNotBlank() }?.let { append("  ·  ${relativeTime(it)}") }
+                                        },
+                                        fontSize = 12.sp, color = secondaryText,
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    Text(
+                                        pr.status, fontSize = 12.sp,
+                                        color = Color(pr.statusColor),
+                                    )
+                                }
+                            }
+                            HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -155,6 +290,9 @@ fun ThreadScreen(
     val scope = rememberCoroutineScope()
     // 通知跳转传入的是合成 Issue（只有编号）；进来后拉取真实议题补全标题/正文/作者
     var live by remember { mutableStateOf(issue) }
+    // PR：补拉 pulls/{number} 拿 diff 统计；普通议题：拉 timeline 拿关联 PR
+    var pr by remember { mutableStateOf<cn.wqwlkj.gitbook.data.PullRequest?>(null) }
+    var linked by remember { mutableStateOf<List<cn.wqwlkj.gitbook.data.TimelineEvent.LinkedIssue>>(emptyList()) }
     var replies by remember { mutableStateOf<List<Comment>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -192,6 +330,26 @@ fun ThreadScreen(
         loadNow(1)
         runCatching {
             live = GitHub.shared.get<Issue>("repos/${project.fullName}/issues/${issue.number}")
+        }
+        // PR 详情：pulls 接口带 additions/deletions/changed_files/head/base
+        if (live.pull_request != null) {
+            pr = runCatching {
+                GitHub.shared.get<cn.wqwlkj.gitbook.data.PullRequest>(
+                    "repos/${project.fullName}/pulls/${issue.number}",
+                )
+            }.getOrNull()
+        } else {
+            // 普通议题：timeline 里的 cross-referenced 事件即「关联 PR」
+            runCatching {
+                linked = GitHub.shared
+                    .get<List<cn.wqwlkj.gitbook.data.TimelineEvent>>(
+                        "repos/${project.fullName}/issues/${issue.number}/timeline",
+                        mapOf("per_page" to "100"),
+                    )
+                    .filter { it.event == "cross-referenced" }
+                    .mapNotNull { it.source?.issue }
+                    .filter { it.pull_request != null }
+            }
         }
     }
 
@@ -237,6 +395,28 @@ fun ThreadScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 item { Text(tbox.tr(live.title ?: ""), fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                pr?.let { p ->
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text("⇄", fontSize = 13.sp, color = Color(p.statusColor))
+                                Text(p.status, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(p.statusColor))
+                                Text(
+                                    "${p.head?.ref ?: ""} → ${p.base?.ref ?: ""}",
+                                    fontSize = 12.sp, color = secondaryText,
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("+${p.additions}", fontSize = 12.sp, color = Color(0xFF34C759))
+                                Text("−${p.deletions}", fontSize = 12.sp, color = pop)
+                                Text("${p.changedFiles} 个文件变更", fontSize = 12.sp, color = secondaryText)
+                            }
+                        }
+                    }
+                }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         live.user?.let { u ->
@@ -266,6 +446,30 @@ fun ThreadScreen(
                             // 原文/译文统一按 Markdown 渲染（翻译走行级结构保留）
                             MarkdownBody(tbox.tr(body), onLink = withUserLinks(onPush, openWeb), repoFull = project.fullName)
                         }
+                    }
+                }
+                if (linked.isNotEmpty()) {
+                    item { Text("关联的 Pull Requests", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+                    items(linked.size) { i ->
+                        val x = linked[i]
+                        Column(
+                            Modifier.fillMaxWidth().clickable { onPush(Route.PullRequest(project, x.number)) },
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(
+                                    "⇄ #${x.number}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                    color = if (x.state == "closed") pop else Color(0xFF6F42C1),
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    if (x.state == "closed") "已关闭" else "开放中",
+                                    fontSize = 12.sp, color = secondaryText,
+                                )
+                            }
+                            Text(x.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3)
+                        }
+                        HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
                     }
                 }
                 item {

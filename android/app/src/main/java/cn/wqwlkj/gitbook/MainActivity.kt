@@ -92,6 +92,7 @@ import cn.wqwlkj.gitbook.ui.Route
 import cn.wqwlkj.gitbook.ui.SavedScreen
 import cn.wqwlkj.gitbook.ui.SearchScreen
 import cn.wqwlkj.gitbook.ui.ThreadScreen
+import cn.wqwlkj.gitbook.ui.IssuesHubScreen
 import cn.wqwlkj.gitbook.ui.mist
 import cn.wqwlkj.gitbook.ui.paper
 import cn.wqwlkj.gitbook.ui.pop
@@ -355,6 +356,27 @@ private fun Shell() {
                     is Route.Thread -> ThreadScreen(
                         project = route.project,
                         issue = route.issue,
+                        onBack = onBack,
+                        onTodo = { todo(it) },
+                        onPush = onPush,
+                        openWeb = ::openWeb,
+                        onNeedLogin = { path.add(Route.Account) },
+                    )
+                    is Route.IssuesHub -> IssuesHubScreen(
+                        project = route.project,
+                        onBack = onBack,
+                        onPush = onPush,
+                    )
+                    // PR 详情复用 ThreadScreen：构造带 pull_request 标记的合成 Issue，内部会补拉 pulls 接口
+                    is Route.PullRequest -> ThreadScreen(
+                        project = route.project,
+                        issue = cn.wqwlkj.gitbook.data.Issue(
+                            number = route.number,
+                            comments = 0,
+                            title = "",
+                            htmlUrl = "https://github.com/${route.project.fullName}/pull/${route.number}",
+                            pull_request = kotlinx.serialization.json.JsonObject(emptyMap()),
+                        ),
                         onBack = onBack,
                         onTodo = { todo(it) },
                         onPush = onPush,

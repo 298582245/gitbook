@@ -12,6 +12,8 @@ sealed interface Route {
     data class Repo(val project: Project, val mode: String) : Route
     data class RepoFile(val project: Project, val file: cn.wqwlkj.gitbook.data.RepoFile, val branch: String? = null) : Route
     data class Thread(val project: Project, val issue: Issue) : Route
+    data class IssuesHub(val project: Project) : Route
+    data class PullRequest(val project: Project, val number: Int) : Route
     data class Releases(val project: Project) : Route
     data class ReleaseDetail(val project: Project, val tag: String) : Route
     data class CommitDetail(val project: Project, val sha: String, val message: String) : Route
