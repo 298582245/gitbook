@@ -142,18 +142,18 @@ fun Discussion(project: Project, onPush: (Route) -> Unit, openWeb: (String) -> U
 /** 全部议题 / Pull Requests 双列表页（详情页「更多」进入）。 */
 @Composable
 fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Unit) {
-    var tab by remember { mutableIntStateOf(0) } // 0=议题 1=Pull Requests
+    var tab by remember { mutableStateOf("议题") } // 议题 / Pull Requests
     var issues by remember { mutableStateOf<List<Issue>>(emptyList()) }
     var pulls by remember { mutableStateOf<List<cn.wqwlkj.gitbook.data.PullRequest>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var failure by remember { mutableStateOf<String?>(null) }
     var revision by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(project.id, tab, revision) {
+    suspend fun load() {
         loading = true
         failure = null
         try {
-            if (tab == 0) {
+            if (tab == "议题") {
                 issues = GitHub.shared.get<List<Issue>>(
                     "repos/${project.fullName}/issues",
                     mapOf("sort" to "updated", "state" to "all", "per_page" to "50"),
@@ -170,55 +170,36 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
         loading = false
     }
 
+    LaunchedEffect(project.id, tab, revision) { load() }
+
     Column(Modifier.fillMaxSize().background(paper)) {
         TitleBar("议题 · ${project.name}", onBack = onBack)
-        // 顶部双 tab
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-            modifier = Modifier.padding(horizontal = 17.dp),
-        ) {
-            listOf("议题", "Pull Requests").forEachIndexed { i, label ->
-                Column {
-                    Text(
-                        label,
-                        fontSize = 14.sp,
-                        fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal,
-                        color = if (tab == i) pop else secondaryText,
-                        modifier = Modifier.clickable { tab = i },
-                    )
-                    Box(
-                        Modifier.padding(top = 3.dp).size(24.dp, 2.dp)
-                            .background(if (tab == i) pop else Color.Transparent),
-                    ) {}
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            Text(
-                "↻", fontSize = 17.sp, color = secondaryText,
-                modifier = Modifier.clickable(enabled = !loading) { revision += 1 },
-            )
-        }
+        // 与源码/动态页同款胶囊分段
+        SegmentRow(listOf("议题", "Pull Requests"), tab) { tab = it }
         Box(Modifier.weight(1f)) {
-            when {
-                loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                }
-                failure != null -> ErrorLine(failure!!) { revision += 1 }
-                tab == 0 && issues.isEmpty() -> Text(
-                    "没有议题。", fontSize = 14.sp, color = secondaryText,
-                    modifier = Modifier.padding(17.dp),
-                )
-                tab == 1 && pulls.isEmpty() -> Text(
-                    "没有 Pull Requests。", fontSize = 14.sp, color = secondaryText,
-                    modifier = Modifier.padding(17.dp),
-                )
-                else -> LazyColumn(
-                    Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 17.dp, vertical = 13.dp),
-                    verticalArrangement = Arrangement.spacedBy(11.dp),
-                ) {
-                    if (tab == 0) {
+            RefreshBox(
+                onRefresh = { load() },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                when {
+                    loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                    }
+                    failure != null -> ErrorLine(failure!!) { revision += 1 }
+                    tab == "议题" && issues.isEmpty() -> Text(
+                        "没有议题。", fontSize = 14.sp, color = secondaryText,
+                        modifier = Modifier.padding(17.dp),
+                    )
+                    tab != "议题" && pulls.isEmpty() -> Text(
+                        "没有 Pull Requests。", fontSize = 14.sp, color = secondaryText,
+                        modifier = Modifier.padding(17.dp),
+                    )
+                    else -> LazyColumn(
+                        Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 17.dp, vertical = 13.dp),
+                        verticalArrangement = Arrangement.spacedBy(11.dp),
+                    ) {
+                        if (tab == "议题") {
                         items(issues.size) { i ->
                             val issue = issues[i]
                             Column(
@@ -272,6 +253,7 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
             }
         }
     }
+}
 }
 
 /** 议题详情与回复，对应 Discussion.swift 的 ThreadPage。 */
