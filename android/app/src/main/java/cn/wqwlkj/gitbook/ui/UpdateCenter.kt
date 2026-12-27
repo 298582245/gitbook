@@ -128,12 +128,23 @@ fun UpdateDialog() {
             )
         },
         text = {
+            // 发布说明是 Markdown：走统一渲染器（标题/列表/粗体/代码/链接/表格都支持）
+            val openLink: (String) -> Unit = { url ->
+                if (url.startsWith("http")) runCatching {
+                    context.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (force) {
-                    Text(
-                        AppUpdate.forceNotes ?: "当前版本过低，必须更新到最新版才能继续使用。",
-                        fontSize = 14.sp,
-                    )
+                    val notes = AppUpdate.forceNotes
+                    if (notes.isNullOrBlank()) {
+                        Text("当前版本过低，必须更新到最新版才能继续使用。", fontSize = 14.sp)
+                    } else {
+                        MarkdownBody(notes, onLink = openLink)
+                    }
                 }
                 if (AppUpdate.checking) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -141,8 +152,8 @@ fun UpdateDialog() {
                         Text("  正在检查…", fontSize = 13.sp, color = secondaryText)
                     }
                 }
-                release?.body?.take(500)?.let {
-                    Text(it, fontSize = 12.sp, color = secondaryText, lineHeight = 17.sp)
+                release?.body?.takeIf { it.isNotBlank() }?.let {
+                    MarkdownBody(it, onLink = openLink)
                 }
                 AppUpdate.notice?.let { Text(it, fontSize = 13.sp) }
                 task?.let { t ->

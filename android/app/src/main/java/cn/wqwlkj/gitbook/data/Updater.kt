@@ -84,10 +84,10 @@ object Updater {
 
     /** 触发系统安装器；未授予「安装未知应用」时先带去授权页并返回 false。 */
     fun install(context: Context, uri: Uri): Boolean = runCatching {
-        // Android 8+：未授权时直接启动安装器会静默失败，先带用户去授权
-        if (android.os.Build.VERSION.SDK_INT >= 26 && context.checkSelfPermission(
-                android.Manifest.permission.REQUEST_INSTALL_PACKAGES,
-            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        // Android 8+：用 canRequestPackageInstalls() 直接查 AppOps 开关状态。
+        // checkSelfPermission 对 REQUEST_INSTALL_PACKAGES 这类 AppOp 权限在 MIUI 上不可靠（授权后仍返回未授予）。
+        if (android.os.Build.VERSION.SDK_INT >= 26 &&
+            !context.packageManager.canRequestPackageInstalls()
         ) {
             context.startActivity(
                 android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
