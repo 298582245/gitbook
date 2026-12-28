@@ -3,7 +3,10 @@ package cn.wqwlkj.gitbook.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -137,7 +140,13 @@ fun UpdateDialog() {
                     )
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // 内容可滚动：发布说明长时弹窗限高约 0.65 屏，超出部分上下滑动
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .heightIn(max = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.65f)
+                    .verticalScroll(rememberScrollState()),
+            ) {
                 if (force) {
                     val notes = AppUpdate.forceNotes
                     if (notes.isNullOrBlank()) {
