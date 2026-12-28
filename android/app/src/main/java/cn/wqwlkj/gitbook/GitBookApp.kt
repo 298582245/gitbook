@@ -11,5 +11,7 @@ class GitBookApp : Application() {
     override fun onCreate() {
         super.onCreate()
         cn.wqwlkj.gitbook.data.App.context = this
+        // 提前加载持久化的主题强调色（Accent 首次访问即从 accent.json 读取）
+        runCatching { cn.wqwlkj.gitbook.ui.Accent.color }
     }
 }

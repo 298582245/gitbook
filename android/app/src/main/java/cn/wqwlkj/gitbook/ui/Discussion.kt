@@ -81,7 +81,7 @@ fun Discussion(project: Project, onPush: (Route) -> Unit, openWeb: (String) -> U
             Text("GitHub Issues", fontSize = 12.sp, color = secondaryText)
             if (hasIssues) {
                 Text(
-                    "更多 ›", fontSize = 12.sp, color = Color(0xFF007AFF),
+                    "更多 ›", fontSize = 12.sp, color = pop,
                     modifier = Modifier.clickable { onPush(Route.IssuesHub(project)) },
                 )
             }
@@ -456,7 +456,7 @@ fun ThreadScreen(
                 }
                 item {
                     Text(
-                        "在 GitHub 打开 ↗", fontSize = 12.sp, color = Color(0xFF007AFF),
+                        "在 GitHub 打开 ↗", fontSize = 12.sp, color = pop,
                         modifier = Modifier.clickable { openWeb(live.htmlUrl) },
                     )
                 }

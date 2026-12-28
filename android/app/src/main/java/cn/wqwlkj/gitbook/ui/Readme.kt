@@ -434,7 +434,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
         blocks.forEach { block ->
             when (block) {
                 is Block.Heading -> Text(
-                    annotate(block.text, Color(0xFF007AFF), repoFull),
+                    annotate(block.text, pop, repoFull),
                     fontSize = when (block.level) {
                         1 -> 22.sp
                         2 -> 19.sp
@@ -450,7 +450,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                     modifier = Modifier.padding(top = if (block.level <= 2) 6.dp else 0.dp),
                 )
                 is Block.Paragraph -> LinkText(
-                    annotate(block.text, Color(0xFF007AFF), repoFull),
+                    annotate(block.text, pop, repoFull),
                     fontSize = 15.sp, lineHeight = 23.sp,
                     onLink = onLink,
                     textAlign = if (block.center) TextAlign.Center else null,
@@ -476,7 +476,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                             .background(Color.Black.copy(alpha = 0.18f)),
                     )
                     LinkText(
-                        annotate(block.text, Color(0xFF007AFF), repoFull),
+                        annotate(block.text, pop, repoFull),
                         fontSize = 14.sp, lineHeight = 21.sp,
                         color = secondaryText,
                         onLink = onLink,
@@ -493,7 +493,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                                 color = secondaryText,
                             )
                             LinkText(
-                                annotate(item, Color(0xFF007AFF), repoFull),
+                                annotate(item, pop, repoFull),
                                 fontSize = 15.sp, lineHeight = 23.sp,
                                 onLink = onLink,
                                 modifier = Modifier.weight(1f),
@@ -688,7 +688,7 @@ private fun TableCell(
             }
         }
         if (text.isNotEmpty()) LinkText(
-            annotate(text, Color(0xFF007AFF), repoFull),
+            annotate(text, pop, repoFull),
             fontSize = 13.sp, lineHeight = 18.sp,
             onLink = onLink,
             color = color,

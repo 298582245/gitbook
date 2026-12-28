@@ -251,7 +251,7 @@ fun DetailScreen(
                                 repo.tags.forEach { tag ->
                                     Text(
                                         "#$tag", fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                                        color = Color(0xFF007AFF), maxLines = 1,
+                                        color = pop, maxLines = 1,
                                         modifier = Modifier.clickable {
                                             SearchSession.reset()
                                             onPush(Route.Search(tag))
@@ -266,12 +266,12 @@ fun DetailScreen(
                                 repo.licenseText?.let { add(it) }
                                 repo.forksCount?.let { add(it.stars) }
                             }.forEach {
-                                // 主题色胶囊白字
+                                // 主题色胶囊，文字按亮度自动黑/白
                                 Text(
                                     it,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color.White,
+                                    color = Accent.onColor,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(50))
                                         .background(pop)

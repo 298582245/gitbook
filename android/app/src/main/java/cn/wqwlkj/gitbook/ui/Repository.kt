@@ -592,7 +592,7 @@ private fun CommitsContent(project: Project, onPush: (Route) -> Unit) {
                             modifier = Modifier.padding(start = 8.dp),
                         )
                         Spacer(Modifier.weight(1f))
-                        Text(entry.sha.take(7), fontSize = 12.sp, color = Color(0xFF007AFF), fontFamily = FontFamily.Monospace)
+                        Text(entry.sha.take(7), fontSize = 12.sp, color = pop, fontFamily = FontFamily.Monospace)
                     }
                 }
             }

@@ -140,7 +140,7 @@ fun ReleasesScreen(
             }
         }
         Text(
-            "在 GitHub 打开 ↗", fontSize = 12.sp, color = Color(0xFF007AFF),
+            "在 GitHub 打开 ↗", fontSize = 12.sp, color = pop,
             modifier = Modifier
                 .padding(horizontal = 17.dp, vertical = 8.dp)
                 .clickable { openWeb("${project.web}/releases") },
@@ -289,7 +289,7 @@ fun ReleaseDetailScreen(
                     }
                     item {
                         Text(
-                            "在 GitHub 打开 ↗", fontSize = 12.sp, color = Color(0xFF007AFF),
+                            "在 GitHub 打开 ↗", fontSize = 12.sp, color = pop,
                             modifier = Modifier.clickable { openWeb(release.htmlUrl ?: "${project.web}/releases") },
                         )
                     }

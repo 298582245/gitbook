@@ -1,6 +1,7 @@
 package cn.wqwlkj.gitbook.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,6 +49,7 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
     val data by Library.shared.data.collectAsState()
     var clearConfirm by remember { mutableStateOf(false) }
     var tokenDialog by remember { mutableStateOf(false) }
+    var colorDialog by remember { mutableStateOf(false) }
     val tokenSet = !data.personalToken.isNullOrBlank()
     // 在线更新：状态机与弹窗统一在 AppUpdate / UpdateDialog（启动自动检查也走同一套）
 
@@ -110,6 +112,35 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
                 HorizontalDivider(Modifier.padding(start = 16.dp), color = Divider)
                 SettingsRow(browserTitle, arrow = true) {
                     cn.wqwlkj.gitbook.data.BrowserOpener.requestPick()
+                }
+            }
+            // 外观：主题强调色，点选即时全局生效
+            SettingsCard {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                    Text("主题颜色", fontSize = 15.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                        accentPresets.forEach { c ->
+                            val selected = Accent.color == Accent.readable(c)
+                            Box(
+                                Modifier
+                                    .size(30.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(c)
+                                    .then(
+                                        if (selected) Modifier.border(
+                                            2.dp, ink,
+                                            androidx.compose.foundation.shape.CircleShape,
+                                        ) else Modifier,
+                                    )
+                                    .clickable { Accent.set(c) },
+                            )
+                        }
+                    }
+                    Text(
+                        "链接、按钮、强调文字与标签胶囊全部跟随主题色。过浅的自定义颜色会自动加深以保证可读。",
+                        fontSize = 12.sp, color = secondaryText, lineHeight = 17.sp,
+                    )
+                    SettingsRow("自定义颜色", arrow = true) { colorDialog = true }
                 }
             }
             SettingsCard {
@@ -214,6 +245,47 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
                     }
                     TextButton(onClick = { tokenDialog = false }) { Text("取消") }
                 }
+            },
+        )
+    }
+    if (colorDialog) {
+        var draft by remember { mutableStateOf("") }
+        var invalid by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { colorDialog = false },
+            title = { Text("自定义主题颜色") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "输入十六进制颜色，如 #FF2548 或 #007AFF。太浅的颜色会自动加深，保证白底可读。",
+                        fontSize = 12.sp, color = secondaryText, lineHeight = 17.sp,
+                    )
+                    androidx.compose.material3.OutlinedTextField(
+                        value = draft,
+                        onValueChange = {
+                            draft = it
+                            invalid = false
+                        },
+                        singleLine = true,
+                        placeholder = { Text("#RRGGBB", fontSize = 13.sp) },
+                        supportingText = { if (invalid) Text("格式不对，应为 #RRGGBB", fontSize = 12.sp, color = pop) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val c = Accent.parse(draft)
+                    if (c == null) {
+                        invalid = true
+                    } else {
+                        Accent.set(c)
+                        colorDialog = false
+                    }
+                }) { Text("应用") }
+            },
+            dismissButton = {
+                TextButton(onClick = { colorDialog = false }) { Text("取消") }
             },
         )
     }
