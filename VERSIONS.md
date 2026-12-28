@@ -7,6 +7,7 @@
 
 | versionCode | versionName | 发布日期 | Release | 备注 |
 |---|---|---|---|---|
+| 7 | 0.2.5 | 2026-12-28 | [v0.2.5](https://github.com/298582245/gitbook/releases/tag/v0.2.5) | **全局主题色**：设置页可切换强调色（8 预设 + 自定义 hex），链接/按钮/胶囊/MD3 组件全部跟随，过浅颜色自动加深、胶囊文字按亮度自动黑/白，持久化保存；Pull Requests 支持：详情页「更多」进议题/PR 双列表页（胶囊分段+下拉刷新），PR 详情显示状态/分支/diff 统计，issue 详情显示关联 PR；更新弹窗发布说明走 Markdown 渲染；修复授权后反复跳安装授权页（canRequestPackageInstalls）；详情页语言/协议/forks 改主题色胶囊 |
 | 6 | 0.2.4 | 2026-12-27 | [v0.2.4](https://github.com/298582245/gitbook/releases/tag/v0.2.4) | **修复后台放久后点通知关注闪退**（Worker 独立进程拉起时 App.context 未初始化 → WatchStore 类毒化；新增 GitBookApp Application + 单例落盘 lazy 化）；@提及点击进 App 内作者页；头像 302 重定向修复；议题正文/评论 Markdown 渲染（GFM）+ 头像/昵称可点；`<img>` 标签与 Markdown 图片显示修复 + 点击全屏预览（缩放/单击关闭/保存到 Download/GitBook/images/）；翻译行级结构保留 + 行内链接/代码保护 + HTML 剔除；Markdown 解析器支持常见 HTML 构造（居中段落/HTML 表格/徽章/实体符）；表格列宽开方加权修复短列一字一行 |
 | 5 | 0.2.3 | 2026-12-26 | [v0.2.3](https://github.com/298582245/gitbook/releases/tag/v0.2.3) | 立即安装修复（落盘路径兼容+未知来源授权引导）；README 表格/图片/徽章渲染 + 行内解析修复 + ANR 死循环修复；议题评论逐条翻译；内置崩溃记录器 |
 | 4 | 0.2.2 | 2026-12-25 | [v0.2.2](https://github.com/298582245/gitbook/releases/tag/v0.2.2) | 自动检查更新 + 强制更新机制；提交详情翻译；动态页切分支；UI 去 MD3 默认紫 |
