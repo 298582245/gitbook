@@ -393,6 +393,7 @@ private fun Shell() {
                         project = route.project,
                         tag = route.tag,
                         onBack = onBack,
+                        onPush = onPush,
                         openWeb = ::openWeb,
                     )
                     is Route.CommitDetail -> CommitScreen(

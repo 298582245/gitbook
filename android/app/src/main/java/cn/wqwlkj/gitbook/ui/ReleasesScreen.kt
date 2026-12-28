@@ -155,6 +155,7 @@ fun ReleaseDetailScreen(
     project: Project,
     tag: String,
     onBack: () -> Unit,
+    onPush: (Route) -> Unit,
     openWeb: (String) -> Unit,
 ) {
     var releases by remember { mutableStateOf<List<Release>>(emptyList()) }
@@ -284,7 +285,8 @@ fun ReleaseDetailScreen(
                     }
                     if (body.isNotEmpty()) item {
                         androidx.compose.foundation.text.selection.SelectionContainer {
-                            Text(tbox.tr(body).take(14000), fontSize = 14.sp, lineHeight = 20.sp)
+                            // 发布说明走统一 Markdown 渲染器（标题/列表/表格/图片/@提及），译文同渲染
+                            MarkdownBody(tbox.tr(body), onLink = withUserLinks(onPush, openWeb), repoFull = project.fullName)
                         }
                     }
                     item {
