@@ -260,13 +260,23 @@ fun DetailScreen(
                                 }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             buildList {
                                 repo.language?.let { add(it) }
                                 repo.licenseText?.let { add(it) }
                                 repo.forksCount?.let { add(it.stars) }
                             }.forEach {
-                                Text(it, fontSize = 12.sp, color = secondaryText)
+                                // 主题色胶囊白字
+                                Text(
+                                    it,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(pop)
+                                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                                )
                             }
                         }
                         Text(
