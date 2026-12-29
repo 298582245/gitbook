@@ -149,12 +149,16 @@ fun CommitScreen(
 @Composable
 private fun FileChangeCard(file: CommitDetail.FileChange, expanded: Boolean, onToggle: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().background(paper, RoundedCornerShape(12.dp)).padding(12.dp),
+        // 整张卡片都可点（提示文字"点击查看改动内容"也是卡片一部分，点它理应展开）
+        Modifier.fillMaxWidth()
+            .background(paper, RoundedCornerShape(12.dp))
+            .clickable(onClick = onToggle)
+            .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onToggle),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
                 when (file.status) {
