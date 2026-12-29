@@ -487,7 +487,7 @@ fun TranslateAction(box: TranslationBox, pieces: () -> List<String>) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val data by cn.wqwlkj.gitbook.data.Library.shared.data.collectAsState()
 
-    fun run() {
+    fun run(auto: Boolean = false) {
         if (box.busy) return
         // 已显示译文：切回原文
         if (box.hasTranslation) {
@@ -495,9 +495,11 @@ fun TranslateAction(box: TranslationBox, pieces: () -> List<String>) {
             box.failed = false
             return
         }
+        // 自动翻译策略：内容含中文就不翻（翻出来不对），需要时手动点「译」；手动翻译不受限
         val targets = pieces()
             .filter { it.isNotBlank() && it !in box.map }
             .filter { cn.wqwlkj.gitbook.data.Translation.needsTranslate(it) }
+            .filter { !auto || !cn.wqwlkj.gitbook.data.Translation.containsChinese(it) }
             .distinct()
         if (targets.isEmpty()) return
         box.busy = true
@@ -520,14 +522,18 @@ fun TranslateAction(box: TranslationBox, pieces: () -> List<String>) {
         }
     }
 
-    // 自动翻译：设置开启、内容不含中文（含中文的翻出来不对，交给用户手动决定）且非空时自动翻一次
+    // 自动翻译：设置开启且存在「不含中文」的外语内容时自动翻一次。
+    // 注意触发条件必须用 autoTargets.isNotEmpty()——空列表 hashCode 是 1 不是 0，
+    // 之前用 contentKey != 0 判断导致含中文的内容也进了 run()（策略看似存在实则没生效）。
     val autoTargets = pieces().filter {
         cn.wqwlkj.gitbook.data.Translation.needsTranslate(it) &&
             !cn.wqwlkj.gitbook.data.Translation.containsChinese(it)
     }
     val contentKey = autoTargets.hashCode()
     androidx.compose.runtime.LaunchedEffect(contentKey, data.autoTranslate) {
-        if (data.autoTranslate && !box.busy && !box.hasTranslation && !box.failed && contentKey != 0) run()
+        if (data.autoTranslate && autoTargets.isNotEmpty() && !box.busy && !box.hasTranslation && !box.failed) {
+            run(auto = true)
+        }
     }
 
     Text(

@@ -105,7 +105,7 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
                     Column(Modifier.weight(1f)) {
                         Text("自动翻译", fontSize = 15.sp)
                         Text(
-                            "内容不含中文时才自动离线翻译为中文",
+                            "内容包含中文时不自动翻译，需要时手动点「译」",
                             fontSize = 12.sp, color = secondaryText,
                         )
                     }
