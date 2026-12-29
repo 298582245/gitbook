@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit
 /** 通知渠道与发通知。 */
 object WatchNotify {
     const val CHANNEL = "watch"
-    const val STATUS_CHANNEL = "watch_status"
+    const val STATUS_CHANNEL = "watch_status2"
     const val STATUS_ID = 0x67620001
 
     /** 本次检查实际发出的通知数（WatchWorker 汇总到常驻状态通知用）。 */
@@ -48,17 +48,21 @@ object WatchNotify {
         ) return
         val manager = context.getSystemService(android.app.NotificationManager::class.java)
         if (manager?.getNotificationChannel(STATUS_CHANNEL) == null) {
+            // 用 IMPORTANCE_DEFAULT 而不是 LOW：MIUI 会把 LOW 的静音通知折叠/藏进「不重要通知」；
+            // 渠道本身无声音无震动，普通通知区直接可见，带常驻标记
             val channel = android.app.NotificationChannel(
                 STATUS_CHANNEL, "后台检查状态",
-                android.app.NotificationManager.IMPORTANCE_LOW,
+                android.app.NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
                 description = "显示每次后台检查的结果，确认定时轮询存活"
                 setShowBadge(false)
                 setSound(null, null)
                 enableVibration(false)
+                enableLights(false)
             }
             manager?.createNotificationChannel(channel)
         }
+        runCatching { manager?.deleteNotificationChannel("watch_status") } // 清掉旧的 LOW 渠道
         val next = nextAt?.takeIf { it > System.currentTimeMillis() }?.let {
             java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(it))
         } ?: "--:--"
@@ -75,8 +79,7 @@ object WatchNotify {
             .setContentText("本次检查 ${checked} 个，通知 ${notified} 个，下次 $next")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setContentIntent(pending)
             .build()
