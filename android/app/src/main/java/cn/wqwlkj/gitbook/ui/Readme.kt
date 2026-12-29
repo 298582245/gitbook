@@ -5,17 +5,23 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.HorizontalDivider
@@ -430,6 +436,7 @@ fun withUserLinks(onPush: (Route) -> Unit, openWeb: (String) -> Unit): (String) 
 fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = null, repoFull: String? = null) {
     val blocks = remember(text) { parse(text, imageBase) }
     var viewing by remember { mutableStateOf<Img?>(null) }
+    var tableZoom by remember { mutableStateOf<Block.Table?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         blocks.forEach { block ->
             when (block) {
@@ -501,44 +508,20 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                         }
                     }
                 }
-                is Block.Table -> {
-                    // 等宽列：所有列平分整行宽度，列内自动换行
-                    val colCount = block.header.size
-                    Column(
+                is Block.Table -> Box(Modifier.fillMaxWidth()) {
+                    MarkdownTable(block.header, block.rows, imageBase, repoFull, onLink) { viewing = it }
+                    // 右上角放大按钮：全屏查看表格
+                    Box(
                         Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(paper)
-                            .border(
-                                0.5.dp,
-                                Color.Black.copy(alpha = 0.1f),
-                                RoundedCornerShape(10.dp),
-                            ),
+                            .align(Alignment.TopEnd)
+                            .padding(3.dp)
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(mist)
+                            .clickable { tableZoom = block },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Row(Modifier.fillMaxWidth().background(mist)) {
-                            block.header.forEachIndexed { c, cell ->
-                                Box(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                    TableCell(
-                                        cell, imageBase, repoFull, onLink, onOpen = { viewing = it },
-                                        color = secondaryText, fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                            }
-                        }
-                        block.rows.forEachIndexed { r, row ->
-                            HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
-                            Row(Modifier.fillMaxWidth()) {
-                                (0 until colCount).forEach { c ->
-                                    Box(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                        TableCell(
-                                            row.getOrElse(c) { "" }, imageBase, repoFull, onLink, onOpen = { viewing = it },
-                                        )
-                                    }
-                                }
-                            }
-                            if (r == block.rows.lastIndex)
-                                HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
-                        }
+                        Text("⛶", fontSize = 14.sp, color = secondaryText)
                     }
                 }
                 is Block.Images -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -554,6 +537,35 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
     }
     viewing?.let { img ->
         ImageViewDialog(img, repoFull, onDismiss = { viewing = null })
+    }
+    tableZoom?.let { t ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { tableZoom = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Column(Modifier.fillMaxSize().background(paper)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("表格 · 放大查看", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "关闭", fontSize = 14.sp, color = pop,
+                        modifier = Modifier.clickable { tableZoom = null },
+                    )
+                }
+                HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(12.dp),
+                ) {
+                    MarkdownTable(t.header, t.rows, imageBase, repoFull, onLink) { viewing = it }
+                }
+            }
+        }
     }
 }
 
@@ -758,4 +770,63 @@ private fun LinkText(
             }
         },
     )
+}
+
+/**
+ * Markdown 表格：列宽按各列最大显示宽度（中文算 2）开方加权——长列更宽但差距压缩；
+ * 每列保底 5 字符内容宽（约 35dp），加权算出来再小也不会一字一行。
+ * 保底后若总宽超出可用宽度，整表横向滑动（放大概率下多发生在列数多的表）。
+ */
+@Composable
+private fun MarkdownTable(
+    header: List<String>,
+    rows: List<List<String>>,
+    imageBase: String?,
+    repoFull: String?,
+    onLink: (String) -> Unit,
+    onOpen: (Img) -> Unit,
+) {
+    val colCount = header.size
+    val weights = (0 until colCount).map { c ->
+        val longest = (sequenceOf(header[c]) + rows.asSequence().mapNotNull { it.getOrNull(c) })
+            .maxOfOrNull { w -> w.sumOf { ch -> if (ch.code >= 0x2E80) 2.0 else 1.0 }.toInt() } ?: 1
+        kotlin.math.sqrt(maxOf(longest, 1).toDouble()).toFloat()
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val minCol = 55.dp
+        val sumW = weights.sum()
+        val widths = weights.map { maxWidth * (it / sumW) }.map { it.coerceAtLeast(minCol) }
+        val total = widths.reduce { a, b -> a + b }
+        Column(
+            Modifier
+                .then(if (total > maxWidth) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                .width(total)
+                .clip(RoundedCornerShape(10.dp))
+                .background(paper)
+                .border(0.5.dp, Color.Black.copy(alpha = 0.1f), RoundedCornerShape(10.dp)),
+        ) {
+            Row(Modifier.width(total).background(mist)) {
+                header.forEachIndexed { c, cell ->
+                    Box(Modifier.width(widths[c]).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                        TableCell(
+                            cell, imageBase, repoFull, onLink, onOpen = onOpen,
+                            color = secondaryText, fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+            rows.forEachIndexed { r, row ->
+                HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                Row(Modifier.width(total)) {
+                    (0 until colCount).forEach { c ->
+                        Box(Modifier.width(widths[c]).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                            TableCell(row.getOrElse(c) { "" }, imageBase, repoFull, onLink, onOpen = onOpen)
+                        }
+                    }
+                }
+                if (r == rows.lastIndex)
+                    HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+            }
+        }
+    }
 }
