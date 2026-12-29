@@ -22,6 +22,11 @@ import java.util.concurrent.TimeUnit
 /** 通知渠道与发通知。 */
 object WatchNotify {
     const val CHANNEL = "watch"
+    const val STATUS_CHANNEL = "watch_status"
+    const val STATUS_ID = 0x67620001
+
+    /** 本次检查实际发出的通知数（WatchWorker 汇总到常驻状态通知用）。 */
+    var dispatched = 0
 
     fun ensure(context: Context) {
         val manager = context.getSystemService(android.app.NotificationManager::class.java)
@@ -32,6 +37,50 @@ object WatchNotify {
             ).apply { description = "关注的仓库与议题有新动态时提醒" }
             manager?.createNotificationChannel(channel)
         }
+    }
+
+    /** 常驻状态通知：每次后台检查完更新「本次检查x个，通知x个，下次时:分」，一眼看出轮询还活着没有。 */
+    fun showStatus(context: Context, checked: Int, notified: Int, nextAt: Long?) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.POST_NOTIFICATIONS,
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
+        val manager = context.getSystemService(android.app.NotificationManager::class.java)
+        if (manager?.getNotificationChannel(STATUS_CHANNEL) == null) {
+            val channel = android.app.NotificationChannel(
+                STATUS_CHANNEL, "后台检查状态",
+                android.app.NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = "显示每次后台检查的结果，确认定时轮询存活"
+                setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
+            }
+            manager?.createNotificationChannel(channel)
+        }
+        val next = nextAt?.takeIf { it > System.currentTimeMillis() }?.let {
+            java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(it))
+        } ?: "--:--"
+        val intent = Intent(context, cn.wqwlkj.gitbook.MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val pending = PendingIntent.getActivity(
+            context, STATUS_ID, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, STATUS_CHANNEL)
+            .setSmallIcon(cn.wqwlkj.gitbook.R.drawable.ic_notify)
+            .setContentTitle("GitBook 后台检查")
+            .setContentText("本次检查 ${checked} 个，通知 ${notified} 个，下次 $next")
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setContentIntent(pending)
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(STATUS_ID, notification) }
     }
 
     fun post(context: Context, key: String, title: String, text: String, repoFull: String = "", number: Int = 0) {
@@ -62,7 +111,8 @@ object WatchNotify {
             .setAutoCancel(true)
             .setContentIntent(pending)
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(key.hashCode(), notification) }
+        val ok = runCatching { NotificationManagerCompat.from(context).notify(key.hashCode(), notification) }.isSuccess
+        if (ok) dispatched += 1
     }
 }
 
@@ -72,6 +122,12 @@ class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
     override suspend fun doWork(): Result {
         val watches = WatchStore.items.value
         val context = applicationContext
+        WatchNotify.dispatched = 0
+        if (watches.isEmpty()) {
+            // 没有关注目标：不展示状态通知，也不空跑
+            NotificationManagerCompat.from(context).cancel(WatchNotify.STATUS_ID)
+            return Result.success()
+        }
         for (watch in watches) {
             try {
                 when (watch.kind) {
@@ -88,6 +144,9 @@ class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                 // 单个目标失败不影响其他（匿名限额 60/小时，一般只是暂时跳过）
             }
         }
+        // 常驻状态通知：本次检查结果 + 下次预计时间（本次结束 + 15 分钟；WorkManager 的 nextScheduleTimeMillis 在运行中取到的值不可靠）
+        val next = System.currentTimeMillis() + 15 * 60_000L
+        WatchNotify.showStatus(context, watches.size, WatchNotify.dispatched, next)
         return Result.success()
     }
 
@@ -182,14 +241,32 @@ class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
 
     companion object {
         private val INTERESTING = setOf("ReleaseEvent")
+        private const val NAME = "gitbook-watch"
 
-        /** 每 15 分钟后台检查一次（系统允许的最短周期），网络可用时执行。 */
+        /**
+         * 每 15 分钟后台检查一次（系统允许的最短周期），网络可用时执行。
+         * App 每次启动都会调用：重装/强行停止/被系统清理后系统 Job 会丢，而 WorkManager 数据库还记着任务存在，
+         * 旧策略 KEEP 会跳过导致永远不跑——这里直接用 JobScheduler.allPendingJobs 查系统里任务还在不在：
+         * 不在就无视节流立刻 CANCEL_AND_REENQUEUE 重新排上（并立即跑一次检查）；
+         * 还在则 15 分钟内不重复重置（避免频繁开 App 反复请求 API）。没有关注目标时不排队。
+         */
         fun ensure(context: Context = App.context) {
+            val app = context.applicationContext
+            if (WatchStore.items.value.isEmpty()) return
+            val pending = runCatching {
+                app.getSystemService(android.app.job.JobScheduler::class.java)
+                    ?.allPendingJobs
+                    ?.any { it.service?.className == "androidx.work.impl.background.systemjob.SystemJobService" }
+            }.getOrNull() ?: true
+            val prefs = app.getSharedPreferences("watch_worker", Context.MODE_PRIVATE)
+            val now = System.currentTimeMillis()
+            if (pending && now - prefs.getLong("last_ensure", 0L) < 15 * 60_000L) return
+            prefs.edit().putLong("last_ensure", now).apply()
             val request = PeriodicWorkRequestBuilder<WatchWorker>(15, TimeUnit.MINUTES)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                "gitbook-watch", ExistingPeriodicWorkPolicy.KEEP, request,
+            WorkManager.getInstance(app).enqueueUniquePeriodicWork(
+                NAME, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, request,
             )
         }
     }

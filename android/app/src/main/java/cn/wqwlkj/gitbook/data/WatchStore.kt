@@ -45,6 +45,11 @@ object WatchStore {
         if (existing != null) {
             items.value = items.value.filterNot { it.repoFull == repoFull && it.number == number }
             persist()
+            // 关注清空：立刻撤掉常驻检查状态通知，不等下次轮询
+            if (items.value.isEmpty()) runCatching {
+                androidx.core.app.NotificationManagerCompat.from(App.context)
+                    .cancel(WatchNotify.STATUS_ID)
+            }
             return false
         }
         items.value = items.value + Watch(
