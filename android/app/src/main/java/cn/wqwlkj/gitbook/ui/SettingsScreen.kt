@@ -3,6 +3,8 @@ package cn.wqwlkj.gitbook.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -14,10 +16,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -32,6 +37,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -99,7 +105,7 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
                     Column(Modifier.weight(1f)) {
                         Text("自动翻译", fontSize = 15.sp)
                         Text(
-                            "非中文内容自动离线翻译为中文",
+                            "内容不含中文时才自动离线翻译为中文",
                             fontSize = 12.sp, color = secondaryText,
                         )
                     }
@@ -118,7 +124,10 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
             SettingsCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                     Text("主题颜色", fontSize = 15.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(11.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    ) {
                         accentPresets.forEach { c ->
                             val selected = Accent.color == Accent.readable(c)
                             Box(
@@ -249,26 +258,99 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
         )
     }
     if (colorDialog) {
-        var draft by remember { mutableStateOf("") }
+        // HSV 调色盘：色相/饱和度/亮度滑杆 + hex 输入，双向同步，实时预览实际应用色
+        val start = remember {
+            FloatArray(3).also {
+                android.graphics.Color.RGBToHSV(
+                    (Accent.color.red * 255).toInt(),
+                    (Accent.color.green * 255).toInt(),
+                    (Accent.color.blue * 255).toInt(),
+                    it,
+                )
+            }
+        }
+        var hue by remember { mutableStateOf(start[0]) }
+        var sat by remember { mutableStateOf(start[1]) }
+        var bri by remember { mutableStateOf(start[2]) }
+        var draft by remember {
+            mutableStateOf(
+                "#%06X".format(
+                    ((Accent.color.red * 255).toInt() shl 16) or
+                        ((Accent.color.green * 255).toInt() shl 8) or
+                        (Accent.color.blue * 255).toInt(),
+                ),
+            )
+        }
         var invalid by remember { mutableStateOf(false) }
+
+        val raw = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, bri)))
+        val applied = Accent.readable(raw)
+        val pure = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 1f, 1f)))
+
+        fun syncDraftFromHsv() {
+            draft = "#%06X".format(
+                ((raw.red * 255).toInt() shl 16) or ((raw.green * 255).toInt() shl 8) or (raw.blue * 255).toInt(),
+            )
+        }
+
+        fun applyHex(s: String) {
+            val c = Accent.parse(s)
+            if (c == null) {
+                invalid = true
+                return
+            }
+            invalid = false
+            val hsv = FloatArray(3)
+            android.graphics.Color.RGBToHSV(
+                (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt(), hsv,
+            )
+            hue = hsv[0]
+            sat = hsv[1]
+            bri = hsv[2]
+            draft = s.trim().uppercase(java.util.Locale.US)
+        }
+
         AlertDialog(
             onDismissRequest = { colorDialog = false },
             title = { Text("自定义主题颜色") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        "输入十六进制颜色，如 #FF2548 或 #007AFF。太浅的颜色会自动加深，保证白底可读。",
-                        fontSize = 12.sp, color = secondaryText, lineHeight = 17.sp,
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(
+                            Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(applied)
+                                .border(2.dp, Color.Black.copy(alpha = 0.08f), CircleShape),
+                        )
+                        Column {
+                            Text("预览", fontSize = 12.sp, color = secondaryText)
+                            Text(draft, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    PaletteSlider(
+                        "色相", hue, 0f..360f,
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color(0xFFFF0000), Color(0xFFFFFF00), Color(0xFF00FF00),
+                                Color(0xFF00FFFF), Color(0xFF0000FF), Color(0xFFFF00FF), Color(0xFFFF0000),
+                            ),
+                        ),
+                    ) { hue = it; syncDraftFromHsv() }
+                    PaletteSlider("饱和度", sat, 0f..1f, Brush.horizontalGradient(listOf(Color.White, pure))) {
+                        sat = it; syncDraftFromHsv()
+                    }
+                    PaletteSlider("亮度", bri, 0f..1f, Brush.horizontalGradient(listOf(Color.Black, pure))) {
+                        bri = it; syncDraftFromHsv()
+                    }
                     androidx.compose.material3.OutlinedTextField(
                         value = draft,
-                        onValueChange = {
-                            draft = it
-                            invalid = false
-                        },
+                        onValueChange = { applyHex(it) },
                         singleLine = true,
                         placeholder = { Text("#RRGGBB", fontSize = 13.sp) },
-                        supportingText = { if (invalid) Text("格式不对，应为 #RRGGBB", fontSize = 12.sp, color = pop) },
+                        supportingText = {
+                            if (invalid) Text("格式不对，应为 #RRGGBB", fontSize = 12.sp, color = pop)
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -541,6 +623,40 @@ private fun LinkLine(label: String, onClick: () -> Unit) {
         fontSize = 14.sp, color = pop,
         modifier = Modifier.clickable(onClick = onClick),
     )
+}
+
+/** 调色盘滑杆：渐变轨道 + 拖动圆钮（轨道色透明由渐变底衬显示）。 */
+@Composable
+private fun PaletteSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    track: Brush,
+    onChange: (Float) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, fontSize = 12.sp, color = secondaryText)
+        Box(Modifier.fillMaxWidth().height(26.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(track),
+            )
+            Slider(
+                value = value,
+                onValueChange = onChange,
+                valueRange = range,
+                colors = SliderDefaults.colors(
+                    thumbColor = ink,
+                    activeTrackColor = Color.Transparent,
+                    inactiveTrackColor = Color.Transparent,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }
 
 private fun formatBytes(count: Int): String = when {

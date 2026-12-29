@@ -36,6 +36,10 @@ object Translation {
     private var foxlet: Foxlet? = null
     private var model: ExternalModel? = null
 
+    /** 是否包含任何中文字符（自动翻译策略：含中文的内容不自动翻，翻出来不对）。 */
+    fun containsChinese(text: String): Boolean =
+        text.take(4000).any { ch -> ch.code in 0x4E00..0x9FFF || ch.code in 0x3400..0x4DBF }
+
     /** 文本是否需要翻译（已经基本是中文则跳过）。 */
     fun needsTranslate(text: String): Boolean {
         val sample = text.take(4000)

@@ -520,8 +520,12 @@ fun TranslateAction(box: TranslationBox, pieces: () -> List<String>) {
         }
     }
 
-    // 自动翻译：设置开启且存在未翻译的外语内容时自动翻一次
-    val contentKey = pieces().filter { cn.wqwlkj.gitbook.data.Translation.needsTranslate(it) }.hashCode()
+    // 自动翻译：设置开启、内容不含中文（含中文的翻出来不对，交给用户手动决定）且非空时自动翻一次
+    val autoTargets = pieces().filter {
+        cn.wqwlkj.gitbook.data.Translation.needsTranslate(it) &&
+            !cn.wqwlkj.gitbook.data.Translation.containsChinese(it)
+    }
+    val contentKey = autoTargets.hashCode()
     androidx.compose.runtime.LaunchedEffect(contentKey, data.autoTranslate) {
         if (data.autoTranslate && !box.busy && !box.hasTranslation && !box.failed && contentKey != 0) run()
     }
