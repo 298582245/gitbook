@@ -174,7 +174,7 @@ fun RankScreen(onOpen: (Project) -> Unit) {
                             val repo = known[row.id]
                                 ?: Story.lookup[row.id]?.project
                                 ?: Project(fullName = row.repoName)
-                            TrendRow(index + 1, row, repo)
+                            TrendRow(index + 1, row, repo) { onOpen(it) }
                             if (index < trends.lastIndex)
                                 HorizontalDivider(Modifier.padding(start = 51.dp), color = Color012)
                         }
@@ -228,10 +228,11 @@ fun RankScreen(onOpen: (Project) -> Unit) {
 }
 
 @Composable
-private fun TrendRow(rank: Int, row: Trend, repo: Project) {
+private fun TrendRow(rank: Int, row: Trend, repo: Project, onOpen: (Project) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            .clickable { onOpen(repo) }
             .padding(horizontal = 15.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp),
