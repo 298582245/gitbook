@@ -5,10 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
@@ -505,58 +502,42 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                     }
                 }
                 is Block.Table -> {
-                    // 列宽按可见内容自然宽度（链接只算文字、中文算 2、剔内联标记）；
-                    // 总宽超屏整表横向滚动（GitHub 手机版同款），不足则拉伸铺满。
-                    // 不再用相对权重挤压，短列（如 versionCode）不会再被挤成一字一行
+                    // 等宽列：所有列平分整行宽度，列内自动换行
                     val colCount = block.header.size
-                    val colDp = (0 until colCount).map { c ->
-                        val longest = (sequenceOf(block.header[c]) + block.rows.asSequence().mapNotNull { it.getOrNull(c) })
-                            .maxOfOrNull { cellVisibleWidth(it) } ?: 6.0
-                        (kotlin.math.min(longest, 44.0) * 7.0).dp.coerceAtLeast(58.dp) + 20.dp // 内容 + 左右 padding
-                    }
-                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val natural = colDp.reduce { a, b -> a + b }
-                        val widths = if (natural < maxWidth) {
-                            val factor = maxWidth / natural
-                            colDp.map { it * factor }
-                        } else colDp
-                        val total = widths.reduce { a, b -> a + b }
-                        Column(
-                            Modifier
-                                .horizontalScroll(rememberScrollState())
-                                .width(total)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(paper)
-                                .border(
-                                    0.5.dp,
-                                    Color.Black.copy(alpha = 0.1f),
-                                    RoundedCornerShape(10.dp),
-                                ),
-                        ) {
-                            Row(Modifier.width(total).background(mist)) {
-                                block.header.forEachIndexed { c, cell ->
-                                    Box(Modifier.width(widths[c]).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(paper)
+                            .border(
+                                0.5.dp,
+                                Color.Black.copy(alpha = 0.1f),
+                                RoundedCornerShape(10.dp),
+                            ),
+                    ) {
+                        Row(Modifier.fillMaxWidth().background(mist)) {
+                            block.header.forEachIndexed { c, cell ->
+                                Box(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                    TableCell(
+                                        cell, imageBase, repoFull, onLink, onOpen = { viewing = it },
+                                        color = secondaryText, fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        }
+                        block.rows.forEachIndexed { r, row ->
+                            HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                            Row(Modifier.fillMaxWidth()) {
+                                (0 until colCount).forEach { c ->
+                                    Box(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp)) {
                                         TableCell(
-                                            cell, imageBase, repoFull, onLink, onOpen = { viewing = it },
-                                            color = secondaryText, fontWeight = FontWeight.SemiBold,
+                                            row.getOrElse(c) { "" }, imageBase, repoFull, onLink, onOpen = { viewing = it },
                                         )
                                     }
                                 }
                             }
-                            block.rows.forEachIndexed { r, row ->
+                            if (r == block.rows.lastIndex)
                                 HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
-                                Row(Modifier.width(total)) {
-                                    (0 until colCount).forEach { c ->
-                                        Box(Modifier.width(widths[c]).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                            TableCell(
-                                                row.getOrElse(c) { "" }, imageBase, repoFull, onLink, onOpen = { viewing = it },
-                                            )
-                                        }
-                                    }
-                                }
-                                if (r == block.rows.lastIndex)
-                                    HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
-                            }
                         }
                     }
                 }
@@ -777,13 +758,4 @@ private fun LinkText(
             }
         },
     )
-}
-
-/** 单元格可见内容宽度估算（中文算 2、其余 1）：链接只算显示文字、图片算 2，剔除内联标记与残留标签，供表格列宽用。 */
-private fun cellVisibleWidth(s: String): Double {
-    var t = Regex("!\\[[^\\]]*]\\([^)]*\\)").replace(s, "图")
-    t = Regex("\\[([^\\]]*)]\\([^)]*\\)").replace(t, "$1")
-    t = Regex("<[^>]+>").replace(t, "")
-    t = t.replace("**", "").replace("`", "")
-    return t.sumOf { ch -> if (ch.code >= 0x2E80) 2.0 else 1.0 }.coerceAtLeast(3.0)
 }
