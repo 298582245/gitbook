@@ -293,23 +293,6 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
             )
         }
 
-        fun applyHex(s: String) {
-            val c = Accent.parse(s)
-            if (c == null) {
-                invalid = true
-                return
-            }
-            invalid = false
-            val hsv = FloatArray(3)
-            android.graphics.Color.RGBToHSV(
-                (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt(), hsv,
-            )
-            hue = hsv[0]
-            sat = hsv[1]
-            bri = hsv[2]
-            draft = s.trim().uppercase(java.util.Locale.US)
-        }
-
         AlertDialog(
             onDismissRequest = { colorDialog = false },
             title = { Text("自定义主题颜色") },
@@ -345,7 +328,20 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
                     }
                     androidx.compose.material3.OutlinedTextField(
                         value = draft,
-                        onValueChange = { applyHex(it) },
+                        // 输入永远先写回（否则删一个字母就被弹回，没法编辑）；滑杆/预览只在内容合法时跟随
+                        onValueChange = { input ->
+                            draft = input
+                            invalid = false
+                            Accent.parse(input)?.let { c ->
+                                val hsv = FloatArray(3)
+                                android.graphics.Color.RGBToHSV(
+                                    (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt(), hsv,
+                                )
+                                hue = hsv[0]
+                                sat = hsv[1]
+                                bri = hsv[2]
+                            }
+                        },
                         singleLine = true,
                         placeholder = { Text("#RRGGBB", fontSize = 13.sp) },
                         supportingText = {
