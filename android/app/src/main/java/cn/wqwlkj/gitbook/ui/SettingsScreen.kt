@@ -124,7 +124,7 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
                     Column(Modifier.weight(1f)) {
                         Text("后台检查常驻通知", fontSize = 15.sp)
                         Text(
-                            "通知栏常驻显示每次检查结果与下次时间，关闭后不再显示",
+                            "显示每次检查结果",
                             fontSize = 12.sp, color = secondaryText,
                         )
                     }
