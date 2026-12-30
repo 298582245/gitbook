@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -159,8 +158,6 @@ fun RankScreen(onOpen: (Project) -> Unit) {
                             modifier = Modifier.clickable { infoShown = true },
                         )
                         Spacer(Modifier.weight(1f))
-                        if (loading) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(6.dp))
                         Text(
                             (if (offline) "缓存 · " else "") +
                                 (trends.firstOrNull()?.asof?.let { asofText(it) } ?: "") + " 东八区",
