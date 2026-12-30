@@ -146,7 +146,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
                 }
             }
             Text(
-                "保存路径在 Downloads/GitBook/<repo>，点击已完成项可打开所在目录",
+                "保存路径在 Downloads/GitBook/<repo>",
                 fontSize = 12.sp, color = secondaryText,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
                 textAlign = TextAlign.Center,
