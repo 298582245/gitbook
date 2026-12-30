@@ -101,7 +101,10 @@ object Downloads {
         )
         val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "vnd.android.document/directory")
-            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            // 绝不能加 FLAG_GRANT_READ_URI_PERMISSION：这个 externalstorage 文档 URI 属于系统 DocumentsProvider，
+            // 本 App 自己都没有它的访问权限（targetSdk 35 无全盘存储权限），带 grant 启动时系统校验
+            // 「UID does not have permission to content://...」直接抛 SecurityException。
+            // 目标文件管理器（系统「文件」有 MANAGE_DOCUMENTS）自己就能访问该目录，无需我们授权。
         }
         val chooser = android.content.Intent.createChooser(intent, "打开所在目录")
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
