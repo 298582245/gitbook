@@ -140,31 +140,36 @@ fun UpdateDialog() {
                     )
                 }
             }
-            // 内容可滚动：发布说明长时弹窗限高约 0.65 屏，超出部分上下滑动
+            // 发布说明长时弹窗限高约 0.65 屏：只有说明区滚动，下载进度固定在底部不随内容滚走
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .heightIn(max = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.65f)
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.heightIn(
+                    max = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.65f,
+                ),
             ) {
-                if (force) {
-                    val notes = AppUpdate.forceNotes
-                    if (notes.isNullOrBlank()) {
-                        Text("当前版本过低，必须更新到最新版才能继续使用。", fontSize = 14.sp)
-                    } else {
-                        MarkdownBody(notes, onLink = openLink)
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                ) {
+                    if (force) {
+                        val notes = AppUpdate.forceNotes
+                        if (notes.isNullOrBlank()) {
+                            Text("当前版本过低，必须更新到最新版才能继续使用。", fontSize = 14.sp)
+                        } else {
+                            MarkdownBody(notes, onLink = openLink)
+                        }
                     }
-                }
-                if (AppUpdate.checking) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Text("  正在检查…", fontSize = 13.sp, color = secondaryText)
+                    if (AppUpdate.checking) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Text("  正在检查…", fontSize = 13.sp, color = secondaryText)
+                        }
                     }
+                    release?.body?.takeIf { it.isNotBlank() }?.let {
+                        MarkdownBody(it, onLink = openLink)
+                    }
+                    AppUpdate.notice?.let { Text(it, fontSize = 13.sp) }
                 }
-                release?.body?.takeIf { it.isNotBlank() }?.let {
-                    MarkdownBody(it, onLink = openLink)
-                }
-                AppUpdate.notice?.let { Text(it, fontSize = 13.sp) }
                 task?.let { t ->
                     when (t.state) {
                         DownloadCenter.State.RUNNING -> Text(
