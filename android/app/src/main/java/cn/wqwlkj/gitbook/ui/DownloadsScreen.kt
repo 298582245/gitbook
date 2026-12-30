@@ -85,7 +85,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
                                 when (task.state) {
                                     DownloadCenter.State.FAILED -> DownloadCenter.retry(task)
                                     DownloadCenter.State.DONE -> {
-                                        if (!cn.wqwlkj.gitbook.data.Downloads.openFolder(context, task.repo)) {
+                                        if (!cn.wqwlkj.gitbook.data.Downloads.openFile(context, task.repo, task.title)) {
                                             android.widget.Toast.makeText(
                                                 context, "没有找到可用的文件管理器", android.widget.Toast.LENGTH_SHORT,
                                             ).show()

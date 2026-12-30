@@ -87,24 +87,61 @@ object Downloads {
     private val DIRECTORY = Environment.DIRECTORY_DOWNLOADS + "/GitBook"
 
     /**
-     * 打开 Downloads/GitBook/<subdir> 所在目录：用 SAF 目录 URI 发 ACTION_VIEW，弹系统选择器让用户挑文件管理器
-     * （系统文件管理、支持目录 URI 的 MT/NP 等）。没有可用应用返回 false。
-     *
-     * 直接起 chooser 不做 resolveActivity 预检：预检受包可见性/应用列表权限限制，
-     * 会被误判为「没有可用的文件管理器」（明明系统「文件」应用就支持）；
-     * chooser 由系统进程查询目标，不受调用方可见性影响。
+     * 打开已下载的文件（与 QQ「用其他应用打开」同一套路）：
+     * 从 MediaStore.Downloads 查到该文件的 content:// URI，配对应文件 MIME 发 ACTION_VIEW 并授权，
+     * 弹出系统「打开方式」——系统文件、MT/NP 管理器、浏览器等都会出现，打开后就在文件所在目录。
+     * 查不到记录（API<29 或文件已删）时退回按目录打开。失败返回 false。
      */
-    fun openFolder(context: android.content.Context, subdir: String): Boolean = runCatching {
+    fun openFile(context: android.content.Context, subdir: String, name: String): Boolean {
+        val uri = fileUri(subdir, name) ?: return openFolder(context, subdir)
+        return runCatching {
+            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mime(name))
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = android.content.Intent.createChooser(intent, "选择打开方式")
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(chooser)
+            true
+        }.onFailure {
+            android.util.Log.w("GitBook", "openFile failed", it)
+        }.getOrDefault(false)
+    }
+
+    /** 在 MediaStore 下载库中按「相对路径 + 显示名」找已下载文件的 URI。 */
+    private fun fileUri(subdir: String, name: String): android.net.Uri? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val resolver = App.context.contentResolver
+        val rel = "$DIRECTORY/".let { if (subdir.isBlank()) it else "$it$subdir/" }
+        val projection = arrayOf(MediaStore.MediaColumns._ID)
+        return runCatching {
+            resolver.query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI, projection,
+                "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
+                arrayOf(name, rel), null,
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                android.content.ContentUris.withAppendedId(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, cursor.getLong(0),
+                )
+            }
+        }.getOrNull()
+    }
+
+    /**
+     * 按目录打开 Downloads/GitBook/<subdir>：SAF 目录 URI 发 ACTION_VIEW，只有系统「文件」等
+     * 声明了目录 MIME 的应用会响应（MT/NP 不支持目录 MIME，所以需走 openFile）。
+     *
+     * 不做 resolveActivity 预检（受应用列表权限限制会误判）；也绝不能加 FLAG_GRANT_READ_URI_PERMISSION：
+     * externalstorage 文档 URI 本 App 无访问权限，带 grant 启动时系统校验直接抛 SecurityException。
+     */
+    private fun openFolder(context: android.content.Context, subdir: String): Boolean = runCatching {
         val rel = "Download/GitBook" + if (subdir.isBlank()) "" else "/$subdir"
         val uri = android.provider.DocumentsContract.buildDocumentUri(
             "com.android.externalstorage.documents", "primary:$rel",
         )
         val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "vnd.android.document/directory")
-            // 绝不能加 FLAG_GRANT_READ_URI_PERMISSION：这个 externalstorage 文档 URI 属于系统 DocumentsProvider，
-            // 本 App 自己都没有它的访问权限（targetSdk 35 无全盘存储权限），带 grant 启动时系统校验
-            // 「UID does not have permission to content://...」直接抛 SecurityException。
-            // 目标文件管理器（系统「文件」有 MANAGE_DOCUMENTS）自己就能访问该目录，无需我们授权。
         }
         val chooser = android.content.Intent.createChooser(intent, "打开所在目录")
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
