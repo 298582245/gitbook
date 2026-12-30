@@ -89,6 +89,10 @@ object Downloads {
     /**
      * 打开 Downloads/GitBook/<subdir> 所在目录：用 SAF 目录 URI 发 ACTION_VIEW，弹系统选择器让用户挑文件管理器
      * （系统文件管理、支持目录 URI 的 MT/NP 等）。没有可用应用返回 false。
+     *
+     * 直接起 chooser 不做 resolveActivity 预检：预检受包可见性/应用列表权限限制，
+     * 会被误判为「没有可用的文件管理器」（明明系统「文件」应用就支持）；
+     * chooser 由系统进程查询目标，不受调用方可见性影响。
      */
     fun openFolder(context: android.content.Context, subdir: String): Boolean = runCatching {
         val rel = "Download/GitBook" + if (subdir.isBlank()) "" else "/$subdir"
@@ -99,12 +103,12 @@ object Downloads {
             setDataAndType(uri, "vnd.android.document/directory")
             addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        if (intent.resolveActivity(context.packageManager) == null) return false
-        context.startActivity(
-            android.content.Intent.createChooser(intent, "选择文件管理器打开所在目录")
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        val chooser = android.content.Intent.createChooser(intent, "打开所在目录")
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(chooser)
         true
+    }.onFailure {
+        android.util.Log.w("GitBook", "openFolder failed", it)
     }.getOrDefault(false)
 
     private fun legacyDir(subdir: String?): File {

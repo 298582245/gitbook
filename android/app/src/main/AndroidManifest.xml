@@ -19,6 +19,7 @@
         <!-- 下载完成项点击打开所在目录：查询可用文件管理器（Android 11+ 包可见性） -->
         <intent>
             <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="content" />
             <data android:mimeType="vnd.android.document/directory" />
         </intent>
     </queries>
