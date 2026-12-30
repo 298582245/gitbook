@@ -39,8 +39,18 @@ object WatchNotify {
         }
     }
 
+    /** 撤掉常驻状态通知（关闭开关/没有关注目标时）。 */
+    fun cancelStatus(context: Context) {
+        runCatching { NotificationManagerCompat.from(context).cancel(STATUS_ID) }
+    }
+
     /** 常驻状态通知：每次后台检查完更新「本次检查x个，通知x个，下次时:分」，一眼看出轮询还活着没有。 */
     fun showStatus(context: Context, checked: Int, notified: Int, nextAt: Long?) {
+        // 设置里关掉常驻通知后不再展示，并顺手清掉已有的
+        if (!Library.shared.data.value.watchStatusNotify) {
+            cancelStatus(context)
+            return
+        }
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             androidx.core.content.ContextCompat.checkSelfPermission(
                 context, android.Manifest.permission.POST_NOTIFICATIONS,

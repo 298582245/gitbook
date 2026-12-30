@@ -26,6 +26,8 @@ data class LibraryData(
     val rememberHistory: Boolean = true,
     /** 自动翻译：把非中文内容自动离线翻译为简体中文。 */
     val autoTranslate: Boolean = true,
+    /** 通知关注：通知栏常驻显示每次后台检查的结果。 */
+    val watchStatusNotify: Boolean = true,
     /** 用户自填的 GitHub Personal Access Token：未登录时提升限额到 5000 次/小时。 */
     val personalToken: String? = null,
 ) {

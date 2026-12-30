@@ -116,6 +116,39 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
                     )
                 }
                 HorizontalDivider(Modifier.padding(start = 16.dp), color = Divider)
+                val context = androidx.compose.ui.platform.LocalContext.current
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 16.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("后台检查常驻通知", fontSize = 15.sp)
+                        Text(
+                            "通知栏常驻显示每次检查结果与下次时间，关闭后不再显示",
+                            fontSize = 12.sp, color = secondaryText,
+                        )
+                    }
+                    Switch(
+                        checked = data.watchStatusNotify,
+                        onCheckedChange = { value ->
+                            Library.shared.edit { it.copy(watchStatusNotify = value) }
+                            if (!value) {
+                                cn.wqwlkj.gitbook.data.WatchNotify.cancelStatus(context)
+                            } else if (cn.wqwlkj.gitbook.data.WatchStore.items.value.isNotEmpty()) {
+                                // 打开后立即跑一次检查，不用等下一个 15 分钟周期
+                                val request = androidx.work.OneTimeWorkRequestBuilder<cn.wqwlkj.gitbook.data.WatchWorker>()
+                                    .setConstraints(
+                                        androidx.work.Constraints.Builder()
+                                            .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build(),
+                                    )
+                                    .build()
+                                androidx.work.WorkManager.getInstance(context).enqueue(request)
+                            }
+                        },
+                        colors = SwitchDefaults.colors(checkedTrackColor = pop),
+                    )
+                }
+                HorizontalDivider(Modifier.padding(start = 16.dp), color = Divider)
                 SettingsRow(browserTitle, arrow = true) {
                     cn.wqwlkj.gitbook.data.BrowserOpener.requestPick()
                 }
