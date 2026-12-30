@@ -88,6 +88,9 @@ class Library private constructor() {
     /** 账号切换代际，对应 iOS 的 connectionID；变更后触发关注列表重新同步。 */
     private val generation = MutableStateFlow(0)
 
+    /** 串行化读改写：多个线程同时 edit（如页面打开时记历史 + 凭据失效清账号）并发写同一份临时文件会互相吞掉对方的修改。 */
+    private val editLock = Any()
+
     private val _data = MutableStateFlow(load())
     val data: StateFlow<LibraryData> = _data.asStateFlow()
 
@@ -104,7 +107,7 @@ class Library private constructor() {
     fun observeGeneration(): StateFlow<Int> = generation.asStateFlow()
 
     @Suppress("MemberVisibilityCanBePrivate")
-    fun edit(action: (LibraryData) -> LibraryData): Boolean {
+    fun edit(action: (LibraryData) -> LibraryData): Boolean = synchronized(editLock) {
         if (readFailed) {
             _failure.value = "资料只读，请重新打开应用。"
             return false

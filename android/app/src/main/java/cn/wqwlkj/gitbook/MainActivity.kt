@@ -114,6 +114,12 @@ class MainActivity : ComponentActivity() {
         installCrashLogger()
         App.context = applicationContext
         Resources.init(assets)
+        // 校正登录态：凭据已丢失/失效但本机还残留账号，清掉残留，避免「我的」显示已登录而操作提示未登录
+        if (Library.shared.data.value.account != null &&
+            !cn.wqwlkj.gitbook.data.GitHub.shared.hasCredential()
+        ) {
+            Library.shared.edit { it.copy(account = null) }
+        }
         cn.wqwlkj.gitbook.data.WatchWorker.ensure(this)
         // 启动时静默检查更新：发现新版本发一条通知（同 key 只发一次，不会重复轰炸）
         kotlinx.coroutines.MainScope().launch {

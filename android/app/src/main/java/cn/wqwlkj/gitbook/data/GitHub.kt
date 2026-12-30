@@ -73,6 +73,19 @@ class GitHub private constructor() {
     /** 下载等直连场景取可用令牌：OAuth 过期不抛错，回退到 PAT。 */
     suspend fun authValue(): String? = runCatching { accessToken() }.getOrNull() ?: personalToken()
 
+    /** 是否还持有登录凭据（用于启动时校正残留的账号态）。 */
+    fun hasCredential(): Boolean = synchronized(stateLock) { credential != null }
+
+    /** 需要登录的操作（标星/评论）先用这个校验：凭据被清但账号态还残留时顺手清掉，提示重新授权。 */
+    private suspend fun requireCredential() {
+        if (synchronized(stateLock) { credential } != null) return
+        val stale = Library.shared.data.value.account != null
+        if (stale) runCatching { Library.shared.edit { it.copy(account = null) } }
+        throw ServiceError(
+            if (stale) "GitHub 授权已失效，请在「我的」中重新授权。" else "请先连接 GitHub。"
+        )
+    }
+
     /** 凭据失效（被撤销/无法刷新）：清本机凭据与账号态，之后请求自动降级为 PAT 或匿名。 */
     private suspend fun dropCredential() {
         replaceCredential(null)
@@ -111,6 +124,12 @@ class GitHub private constructor() {
         } catch (e: IOException) {
             // 网络故障不丢凭据，稍后可再试
             throw e
+        } catch (e: ServiceError) {
+            // GitHub 5xx/429/超时等临时故障也不丢凭据
+            if (e.temporary) throw e
+            // 刷新被拒（授权已被撤销、refresh token 失效等）：清凭据降级，等待用户重新登录
+            dropCredential()
+            null
         } catch (e: Exception) {
             // 刷新被拒（授权已被撤销等）：清凭据降级为匿名浏览，等待用户重新登录
             dropCredential()
@@ -142,12 +161,17 @@ class GitHub private constructor() {
             "User-Agent" to "GitBook-Android",
             "Accept" to if (raw) "application/vnd.github.raw+json" else "application/vnd.github+json",
         )
-        val identity = synchronized(stateLock) { sessionID }
+        val identity0 = synchronized(stateLock) { sessionID }
         val key = when {
             credentialOverride != null -> credentialOverride
             FetchPolicy.mode == FetchPolicy.Mode.CACHED ->
                 synchronized(stateLock) { credential?.accessToken ?: personalToken() }
             else -> accessToken() ?: personalToken()
+        }
+        // 刷新失败触发 dropCredential 会更换 sessionID；这是本请求自己的降级，不算「会话被换」，
+        // 应以匿名/PAT 继续请求，而不是被当成旧会话取消掉
+        val identity = synchronized(stateLock) {
+            if (credential == null && sessionID != identity0) sessionID else identity0
         }
         if (synchronized(stateLock) { identity != sessionID }) {
             throw kotlinx.coroutines.CancellationException("会话已更换")
@@ -289,7 +313,7 @@ class GitHub private constructor() {
     }
 
     suspend fun star(project: Project, change: Boolean? = null): Boolean {
-        if (synchronized(stateLock) { credential } == null) throw ServiceError("请先连接 GitHub。")
+        requireCredential()
         val method = change?.let { if (it) "PUT" else "DELETE" } ?: "GET"
         val (_, code) = request(
             "user/starred/${project.fullName}",
@@ -308,7 +332,7 @@ class GitHub private constructor() {
     }
 
     suspend fun reply(text: String, issue: Issue, project: Project): Comment {
-        if (synchronized(stateLock) { credential } == null) throw ServiceError("请先连接 GitHub。")
+        requireCredential()
         val (result, _) = request(
             "repos/${project.fullName}/issues/${issue.number}/comments",
             method = "POST",
