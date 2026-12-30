@@ -43,6 +43,7 @@ import cn.wqwlkj.gitbook.data.DownloadCenter
 fun DownloadsScreen(onBack: () -> Unit) {
     val tasks by DownloadCenter.tasks.collectAsState()
     var confirmClear by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     Column(Modifier.fillMaxSize().background(mist)) {
         TitleBar("下载", onBack = onBack, trailing = {
@@ -80,8 +81,18 @@ fun DownloadsScreen(onBack: () -> Unit) {
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
                             .background(paper)
-                            .clickable(enabled = task.state == DownloadCenter.State.FAILED) {
-                                DownloadCenter.retry(task)
+                            .clickable(enabled = task.state != DownloadCenter.State.RUNNING) {
+                                when (task.state) {
+                                    DownloadCenter.State.FAILED -> DownloadCenter.retry(task)
+                                    DownloadCenter.State.DONE -> {
+                                        if (!cn.wqwlkj.gitbook.data.Downloads.openFolder(context, task.repo)) {
+                                            android.widget.Toast.makeText(
+                                                context, "没有找到可用的文件管理器", android.widget.Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }
+                                    }
+                                    else -> {}
+                                }
                             }
                             .padding(horizontal = 16.dp, vertical = 13.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -135,7 +146,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
                 }
             }
             Text(
-                "保存路径在 Downloads/GitBook/<repo>",
+                "保存路径在 Downloads/GitBook/<repo>，点击已完成项可打开所在目录",
                 fontSize = 12.sp, color = secondaryText,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
                 textAlign = TextAlign.Center,

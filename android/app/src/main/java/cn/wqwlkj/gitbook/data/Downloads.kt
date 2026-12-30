@@ -86,6 +86,27 @@ object Downloads {
 
     private val DIRECTORY = Environment.DIRECTORY_DOWNLOADS + "/GitBook"
 
+    /**
+     * 打开 Downloads/GitBook/<subdir> 所在目录：用 SAF 目录 URI 发 ACTION_VIEW，弹系统选择器让用户挑文件管理器
+     * （系统文件管理、支持目录 URI 的 MT/NP 等）。没有可用应用返回 false。
+     */
+    fun openFolder(context: android.content.Context, subdir: String): Boolean = runCatching {
+        val rel = "Download/GitBook" + if (subdir.isBlank()) "" else "/$subdir"
+        val uri = android.provider.DocumentsContract.buildDocumentUri(
+            "com.android.externalstorage.documents", "primary:$rel",
+        )
+        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "vnd.android.document/directory")
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        if (intent.resolveActivity(context.packageManager) == null) return false
+        context.startActivity(
+            android.content.Intent.createChooser(intent, "选择文件管理器打开所在目录")
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        true
+    }.getOrDefault(false)
+
     private fun legacyDir(subdir: String?): File {
         val dir = File(File(App.context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "GitBook"), subdir ?: "")
         dir.mkdirs()
