@@ -178,17 +178,17 @@ fun DownloadsScreen(onBack: () -> Unit) {
                             when (task.state) {
                                 DownloadCenter.State.RUNNING -> {
                                     val done = task.total > 0 && task.downloaded >= task.total
+                                    val size = when {
+                                        done -> "写入文件中…"
+                                        task.total > 0 -> "${DownloadCenter.bytesText(task.downloaded)} / ${DownloadCenter.bytesText(task.total)}"
+                                        else -> DownloadCenter.bytesText(task.downloaded)
+                                    }
+                                    val speed = if (task.speed > 0) " · ${DownloadCenter.bytesText(task.speed)}/s" else ""
+                                    // 进度与速度合并成一个不换行的文本，优先占用右侧空间，避免 1000+ KB/s 时被挤成两行
                                     Text(
-                                        when {
-                                            done -> "写入文件中…"
-                                            task.total > 0 -> "${DownloadCenter.bytesText(task.downloaded)} / ${DownloadCenter.bytesText(task.total)}"
-                                            else -> DownloadCenter.bytesText(task.downloaded)
-                                        },
+                                        size + speed,
                                         fontSize = 12.sp, color = secondaryText,
-                                    )
-                                    if (task.speed > 0) Text(
-                                        " · ${DownloadCenter.bytesText(task.speed)}/s",
-                                        fontSize = 12.sp, color = secondaryText,
+                                        maxLines = 1, softWrap = false,
                                     )
                                 }
                                 DownloadCenter.State.PAUSED -> Text(
