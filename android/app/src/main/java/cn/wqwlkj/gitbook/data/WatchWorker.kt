@@ -203,17 +203,31 @@ class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         val issue = GitHub.shared.get<Issue>("repos/${watch.repoFull}/issues/${watch.number}")
         if (issue.comments <= watch.known) return
         val delta = issue.comments - watch.known
-        val preview = runCatching {
+        // 一次多出新回复：只发一条合并通知，正文里按时间顺序列出最近几条回复预览
+        val previews = runCatching {
             GitHub.shared.get<List<Comment>>(
                 "repos/${watch.repoFull}/issues/${watch.number}/comments",
-                mapOf("per_page" to "1", "sort" to "created", "direction" to "desc"),
-            ).firstOrNull()?.text?.take(120)
-        }.getOrNull()
+                mapOf(
+                    "per_page" to delta.coerceIn(1, 3).toString(),
+                    "sort" to "created", "direction" to "desc",
+                ),
+            ).mapNotNull { c ->
+                val who = c.user?.login
+                val body = c.text.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(100) ?: return@mapNotNull null
+                if (who != null) "$who：$body" else body
+            }.reversed()
+        }.getOrNull().orEmpty()
+        val header = "${watch.repoFull}#${watch.number}"
+        val bodyText = when {
+            previews.isEmpty() -> header
+            delta > previews.size -> "$header\n（共 $delta 条新回复，显示最近 ${previews.size} 条）\n" + previews.joinToString("\n")
+            else -> "$header\n" + previews.joinToString("\n")
+        }
         WatchNotify.post(
             context,
             key = "issue:${watch.repoFull}#${watch.number}",
             title = "${watch.title}有 $delta 条新评论",
-            text = preview?.let { "${watch.repoFull}#${watch.number}\n$it" } ?: "${watch.repoFull}#${watch.number}",
+            text = bodyText.take(500),
             repoFull = watch.repoFull,
             number = watch.number,
         )

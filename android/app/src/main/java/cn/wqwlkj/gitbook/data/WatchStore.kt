@@ -106,7 +106,19 @@ object NotifyLog {
         key: String, repoFull: String, number: Int, title: String, text: String,
         sha: String = "", message: String = "", tag: String = "", mode: String = "",
     ): Boolean {
-        if (entries.value.any { it.key == key }) return false
+        val existing = entries.value.any { it.key == key }
+        if (existing) {
+            // commit:/repo: 同 key 表示同一事件，不重复记录；
+            // issue: 同 key 表示议题又有新回复，刷新原记录（时间、内容置顶并重新标为未读）
+            if (key.startsWith("commit:") || key.startsWith("repo:")) return false
+            val list = (listOf(Entry(key, repoFull, number, title, text, System.currentTimeMillis(), false, sha, message, tag, mode)) +
+                entries.value.filter { it.key != key })
+                .sortedByDescending { it.time }
+                .take(100)
+            entries.value = list
+            persist()
+            return false
+        }
         val list = (entries.value + Entry(key, repoFull, number, title, text, System.currentTimeMillis(), false, sha, message, tag, mode))
             .sortedByDescending { it.time }
             .take(100)
