@@ -1,6 +1,9 @@
 package cn.wqwlkj.gitbook.data
 
 import android.content.res.AssetManager
+import androidx.compose.ui.graphics.Color
+import cn.wqwlkj.gitbook.ui.Accent
+import cn.wqwlkj.gitbook.ui.success
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -282,11 +285,11 @@ data class PullRequest(
             else -> "开放中"
         }
 
-    val statusColor: Long
+    /** 状态用色：开放走全局正向色，已关闭/已合并一律走主题强调色（pop），不写死紫/红。 */
+    val statusColor: Color
         get() = when {
-            merged -> 0xFF6F42C1 // GitHub PR 合并紫（品牌色，非 MD3 默认紫）
-            state == "closed" -> 0xFFFF2548
-            else -> 0xFF34C759
+            merged || state == "closed" -> Accent.color
+            else -> success
         }
 }
 

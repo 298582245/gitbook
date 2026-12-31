@@ -91,6 +91,9 @@ val mist = Color(0xFFF2F2F7)
 val ink = Color(0xFF1C1C1E)
 val secondaryText = Color(0xFF6C6C70)
 
+/** 正向语义色（开放/成功）：状态类颜色统一走 Design.kt 的全局 token，禁止页面里写死十六进制。 */
+val success = Color(0xFF34C759)
+
 /** iOS 系统色，用于无图卡片的渐变底色。 */
 val toneIndigo = Color(0xFF5856D6)
 val toneTeal = Color(0xFF30B0C7)

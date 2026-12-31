@@ -59,7 +59,7 @@ private fun IssueStateMark(closed: Boolean) {
         if (closed) "✓" else "○",
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
-        color = if (closed) Color(0xFF6F42C1) else Color(0xFF34C759),
+        color = if (closed) pop else success,
     )
 }
 
@@ -310,7 +310,7 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
                     option,
                     fontSize = 12.sp,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                    color = if (active) Color.White else secondaryText,
+                    color = if (active) Accent.onColor else secondaryText,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(if (active) pop else mist)
@@ -375,7 +375,7 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
                                 ) {
                                     Text(pr.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3)
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Text("⇄", fontSize = 12.sp, color = Color(pr.statusColor))
+                                        Text("⇄", fontSize = 12.sp, color = pr.statusColor)
                                         Text(
                                             buildString {
                                                 append("#${pr.number}  ·  ${pr.user?.login ?: "GitHub"}")
@@ -386,7 +386,7 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
                                         Spacer(Modifier.weight(1f))
                                         Text(
                                             pr.status, fontSize = 12.sp,
-                                            color = Color(pr.statusColor),
+                                            color = pr.statusColor,
                                         )
                                     }
                                 }
@@ -544,15 +544,15 @@ fun ThreadScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Text("⇄", fontSize = 13.sp, color = Color(p.statusColor))
-                                Text(p.status, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(p.statusColor))
+                                Text("⇄", fontSize = 13.sp, color = p.statusColor)
+                                Text(p.status, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.statusColor)
                                 Text(
                                     "${p.head?.ref ?: ""} → ${p.base?.ref ?: ""}",
                                     fontSize = 12.sp, color = secondaryText,
                                 )
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("+${p.additions}", fontSize = 12.sp, color = Color(0xFF34C759))
+                                Text("+${p.additions}", fontSize = 12.sp, color = success)
                                 Text("−${p.deletions}", fontSize = 12.sp, color = pop)
                                 Text("${p.changedFiles} 个文件变更", fontSize = 12.sp, color = secondaryText)
                             }
@@ -599,7 +599,7 @@ fun ThreadScreen(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(
                                     "⇄ #${x.number}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                                    color = if (x.state == "closed") pop else Color(0xFF6F42C1),
+                                    color = if (x.state == "closed") pop else success,
                                 )
                                 Spacer(Modifier.weight(1f))
                                 Text(

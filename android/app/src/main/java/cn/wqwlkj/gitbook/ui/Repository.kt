@@ -404,7 +404,7 @@ private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?
                     fontSize = 14.sp,
                     color = when (current?.state) {
                         cn.wqwlkj.gitbook.data.DownloadCenter.State.FAILED -> pop
-                        cn.wqwlkj.gitbook.data.DownloadCenter.State.DONE -> Color(0xFF34C759)
+                        cn.wqwlkj.gitbook.data.DownloadCenter.State.DONE -> success
                         cn.wqwlkj.gitbook.data.DownloadCenter.State.RUNNING -> secondaryText
                         else -> pop
                     },

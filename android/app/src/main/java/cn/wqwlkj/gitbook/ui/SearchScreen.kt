@@ -619,7 +619,7 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
                                 Text(
                                     if (closed) "✓" else "○",
                                     fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                    color = if (closed) Color(0xFF6F42C1) else Color(0xFF34C759),
+                                    color = if (closed) pop else success,
                                 )
                                 Text(
                                     "${hit.repoFull} #${hit.number} · ${hit.user?.login ?: "GitHub"}",

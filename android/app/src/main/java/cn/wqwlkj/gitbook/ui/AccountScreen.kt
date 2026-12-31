@@ -148,9 +148,9 @@ fun AccountScreen(onBack: () -> Unit) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     Icons.Filled.CheckCircle, null,
-                                    tint = Color(0xFF34C759), modifier = Modifier.size(18.dp),
+                                    tint = success, modifier = Modifier.size(18.dp),
                                 )
-                                Text("  账号已连接", fontSize = 14.sp, color = Color(0xFF34C759))
+                                Text("  账号已连接", fontSize = 14.sp, color = success)
                             }
                         } else {
                             Text("同步关注和 Star，参与项目讨论。", fontSize = 14.sp, color = secondaryText)
@@ -337,7 +337,7 @@ fun AccountScreen(onBack: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             Icons.Filled.Verified, null,
-                            tint = Color(0xFF34C759), modifier = Modifier.size(26.dp),
+                            tint = success, modifier = Modifier.size(26.dp),
                         )
                         Text("  GitHub 已授权", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     }
@@ -351,7 +351,7 @@ fun AccountScreen(onBack: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             Icons.Filled.CheckCircle, null,
-                            tint = Color(0xFF34C759), modifier = Modifier.size(26.dp),
+                            tint = success, modifier = Modifier.size(26.dp),
                         )
                         Text("  已连接 @${account?.login ?: ""}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     }

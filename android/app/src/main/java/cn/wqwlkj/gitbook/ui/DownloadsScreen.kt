@@ -179,7 +179,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
                                 )
                                 DownloadCenter.State.DONE -> Text(
                                     "已完成 · ${DownloadCenter.bytesText(task.downloaded)}",
-                                    fontSize = 12.sp, color = Color(0xFF34C759),
+                                    fontSize = 12.sp, color = success,
                                 )
                                 DownloadCenter.State.FAILED -> Text(
                                     task.error ?: "下载失败", fontSize = 12.sp, color = pop, maxLines = 2,
