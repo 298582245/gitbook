@@ -268,7 +268,8 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
     }
 
     LaunchedEffect(project.id, tab, filter, revision) {
-        listState.scrollToItem(0)
+        // 不能用挂起的 scrollToItem(0)：切筛选时列表处于加载中未挂载，会一直挂起等布局导致 load() 永不执行
+        listState.requestScrollToItem(0)
         load()
     }
 
