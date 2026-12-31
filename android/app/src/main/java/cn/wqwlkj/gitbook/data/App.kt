@@ -12,5 +12,13 @@ object App {
     /** 通知点击带来的跳转目标（可观察），由主壳消费后清空。 */
     var launchTarget: Target? by mutableStateOf(null)
 
-    data class Target(val repoFull: String, val number: Int, val title: String, val key: String)
+    data class Target(
+        val repoFull: String,
+        val number: Int,
+        val title: String,
+        val key: String,
+        val sha: String = "",
+        val message: String = "",
+        val tag: String = "",
+    )
 }

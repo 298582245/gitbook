@@ -64,16 +64,21 @@ fun NotificationsScreen(onBack: () -> Unit, onPush: (Route) -> Unit) {
                             NotifyLog.markRead(entry.key)
                             val project = Project(fullName = entry.repoFull)
                             onPush(
-                                if (entry.number > 0) Route.Thread(
-                                    project,
-                                    Issue(
-                                        number = entry.number,
-                                        comments = 0,
-                                        title = entry.title,
-                                        body = null,
-                                        htmlUrl = "https://github.com/${entry.repoFull}/issues/${entry.number}",
-                                    ),
-                                ) else Route.Detail(project),
+                                when {
+                                    entry.number > 0 -> Route.Thread(
+                                        project,
+                                        Issue(
+                                            number = entry.number,
+                                            comments = 0,
+                                            title = entry.title,
+                                            body = null,
+                                            htmlUrl = "https://github.com/${entry.repoFull}/issues/${entry.number}",
+                                        ),
+                                    )
+                                    entry.tag.isNotEmpty() -> Route.ReleaseDetail(project, entry.tag)
+                                    entry.sha.isNotEmpty() -> Route.CommitDetail(project, entry.sha, entry.message)
+                                    else -> Route.Detail(project)
+                                },
                             )
                         }.padding(horizontal = 17.dp, vertical = 12.dp),
                     ) {

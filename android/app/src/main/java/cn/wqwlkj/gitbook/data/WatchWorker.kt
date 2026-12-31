@@ -102,10 +102,14 @@ object WatchNotify {
         runCatching { NotificationManagerCompat.from(context).notify(STATUS_ID, notification) }
     }
 
-    fun post(context: Context, key: String, title: String, text: String, repoFull: String = "", number: Int = 0) {
+    fun post(
+        context: Context, key: String, title: String, text: String,
+        repoFull: String = "", number: Int = 0,
+        sha: String = "", message: String = "", tag: String = "",
+    ) {
         // 无论如何先留底：系统通知被清了，App 内通知记录还在
         if (repoFull.isNotEmpty()) {
-            val fresh = NotifyLog.record(key, repoFull, number, title, text)
+            val fresh = NotifyLog.record(key, repoFull, number, title, text, sha, message, tag)
             // commit:/repo: 的 key 带唯一提交 sha / 事件 id，已通知过的同一事件不再弹第二次；
             // issue: 的 key 只有仓库+编号（每条新评论复用同一 key），不按 key 拦截
             if (!fresh && (key.startsWith("commit:") || key.startsWith("repo:"))) return
@@ -122,6 +126,9 @@ object WatchNotify {
             putExtra("gitbook_repo", repoFull)
             putExtra("gitbook_number", number)
             putExtra("gitbook_title", title)
+            putExtra("gitbook_sha", sha)
+            putExtra("gitbook_message", message)
+            putExtra("gitbook_tag", tag)
         }
         val pending = PendingIntent.getActivity(
             context, key.hashCode(), intent,
@@ -232,6 +239,7 @@ class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                 context, key = "commit:${watch.repoFull}:${commit.sha}",
                 title = watch.title, text = "$who 提交：$message".take(180),
                 repoFull = watch.repoFull, number = 0,
+                sha = commit.sha, message = message,
             )
         }
         if (fresh.size > 3) {
@@ -262,10 +270,12 @@ class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             .filter { it.type in INTERESTING }
             .sortedBy { it.id.toLongOrNull() ?: 0L }
         for (event in fresh.take(3)) {
+            val tag = if (event.type == "ReleaseEvent") event.releaseTag() else ""
             WatchNotify.post(
                 context, key = "repo:${watch.repoFull}:${event.id}",
                 title = watch.title, text = event.describe(watch.repoFull),
                 repoFull = watch.repoFull, number = event.issueNumber(),
+                tag = tag,
             )
         }
         if (fresh.size > 3) {
@@ -319,6 +329,10 @@ private data class Event(
     val actor: Account? = null,
     val payload: JsonObject? = null,
 )
+
+private fun Event.releaseTag(): String = runCatching {
+    payload?.get("release")?.jsonObject?.get("tag_name")?.jsonPrimitive?.content ?: ""
+}.getOrDefault("")
 
 /** 从 payload 里手工挑字段（不同事件 payload 结构不同，宽松解析）。 */
 private fun Event.issueNumber(): Int = runCatching {

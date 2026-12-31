@@ -187,6 +187,9 @@ class MainActivity : ComponentActivity() {
             number = intent.getIntExtra("gitbook_number", 0),
             title = intent.getStringExtra("gitbook_title") ?: "",
             key = key,
+            sha = intent.getStringExtra("gitbook_sha") ?: "",
+            message = intent.getStringExtra("gitbook_message") ?: "",
+            tag = intent.getStringExtra("gitbook_tag") ?: "",
         )
     }
 
@@ -223,13 +226,13 @@ private fun Shell() {
     }
 
     LaunchedEffect(App.launchTarget) {
-        // 通知栏点击跳转：先垫一层仓库详情页（返回时先回到仓库），议题再压议题页
+        // 通知栏点击跳转：先垫一层仓库详情页（返回时先回到仓库），再压对应内容页
         val target = App.launchTarget ?: return@LaunchedEffect
         App.launchTarget = null
         val project = cn.wqwlkj.gitbook.data.Project(fullName = target.repoFull)
         path.add(Route.Detail(project))
-        if (target.number > 0) {
-            path.add(
+        when {
+            target.number > 0 -> path.add(
                 Route.Thread(
                     project,
                     cn.wqwlkj.gitbook.data.Issue(
@@ -241,6 +244,8 @@ private fun Shell() {
                     ),
                 ),
             )
+            target.tag.isNotEmpty() -> path.add(Route.ReleaseDetail(project, target.tag))
+            target.sha.isNotEmpty() -> path.add(Route.CommitDetail(project, target.sha, target.message))
         }
     }
 

@@ -79,6 +79,11 @@ object NotifyLog {
         val text: String,
         val time: Long,
         val read: Boolean = false,
+        /** 提交通知：直接跳到该提交详情。 */
+        val sha: String = "",
+        val message: String = "",
+        /** 发布通知：直接跳到该 Release 详情。 */
+        val tag: String = "",
     )
 
     val entries = MutableStateFlow<List<Entry>>(emptyList())
@@ -95,9 +100,12 @@ object NotifyLog {
     private fun persist() = runCatching { file.writeText(AppJson.encodeToString(entries.value)) }
 
     /** 留底一条通知，返回是否为新记录（同 key 已通知过返回 false）。 */
-    fun record(key: String, repoFull: String, number: Int, title: String, text: String): Boolean {
+    fun record(
+        key: String, repoFull: String, number: Int, title: String, text: String,
+        sha: String = "", message: String = "", tag: String = "",
+    ): Boolean {
         if (entries.value.any { it.key == key }) return false
-        val list = (entries.value + Entry(key, repoFull, number, title, text, System.currentTimeMillis()))
+        val list = (entries.value + Entry(key, repoFull, number, title, text, System.currentTimeMillis(), false, sha, message, tag))
             .sortedByDescending { it.time }
             .take(100)
         entries.value = list
