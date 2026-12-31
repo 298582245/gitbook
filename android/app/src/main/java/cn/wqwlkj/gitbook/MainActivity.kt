@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
         // 启动时静默检查更新：发现新版本发一条通知（同 key 只发一次，不会重复轰炸）
         kotlinx.coroutines.MainScope().launch {
             runCatching {
-                val r = cn.wqwlkj.gitbook.data.Updater.latest()
+                val r = cn.wqwlkj.gitbook.data.Updater.latest().getOrNull()
                 if (r != null && cn.wqwlkj.gitbook.data.Updater.isNewer(r.tagName)) {
                     cn.wqwlkj.gitbook.data.WatchNotify.post(
                         this@MainActivity,

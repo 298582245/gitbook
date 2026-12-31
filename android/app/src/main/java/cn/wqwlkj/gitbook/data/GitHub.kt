@@ -150,6 +150,8 @@ class GitHub private constructor() {
         allow404: Boolean = false,
         credentialOverride: String? = null,
         version: String? = null,
+        connectTimeout: Int = 16_000,
+        readTimeout: Int = 36_000,
     ): Pair<ByteArray, Int> {
         // URLEncoder 的空格输出 "+"，统一改成 %20；字面 "+" 会被编码成 %2B，与 iOS 行为一致
         fun encode(value: String) = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
@@ -178,7 +180,7 @@ class GitHub private constructor() {
         }
         if (key != null) headers["Authorization"] = "Bearer $key"
         if (body != null) headers["Content-Type"] = "application/json"
-        val httpRequest = Http.Request(url, method, headers, body)
+        val httpRequest = Http.Request(url, method, headers, body, connectTimeout, readTimeout)
         val data: ByteArray
         val code: Int
         if (credentialOverride != null) {
@@ -219,7 +221,10 @@ class GitHub private constructor() {
             code == 401 && credentialOverride == null &&
                 synchronized(stateLock) { credential != null } -> {
                 dropCredential()
-                request(path, query, method, body, raw, allow404, null, version)
+                request(
+                    path, query, method, body, raw, allow404, null, version,
+                    connectTimeout, readTimeout,
+                )
             }
             code == 401 -> throw ServiceError("GitHub 授权已失效，请在「我的」中重新授权。")
             code == 429 -> throw ServiceError("已达到 GitHub 请求上限，请稍后再试或连接账号。")
@@ -229,13 +234,23 @@ class GitHub private constructor() {
         }
     }
 
-    suspend fun <T> get(path: String, query: Map<String, String> = emptyMap(), serializer: KSerializer<T>): T {
-        val (data, _) = request(path, query)
+    suspend fun <T> get(
+        path: String,
+        query: Map<String, String> = emptyMap(),
+        serializer: KSerializer<T>,
+        connectTimeout: Int = 16_000,
+        readTimeout: Int = 36_000,
+    ): T {
+        val (data, _) = request(path, query, connectTimeout = connectTimeout, readTimeout = readTimeout)
         return AppJson.decodeFromString(serializer, data.decodeToString())
     }
 
-    suspend inline fun <reified T> get(path: String, query: Map<String, String> = emptyMap()): T =
-        get(path, query, serializer<T>())
+    suspend inline fun <reified T> get(
+        path: String,
+        query: Map<String, String> = emptyMap(),
+        connectTimeout: Int = 16_000,
+        readTimeout: Int = 36_000,
+    ): T = get(path, query, serializer<T>(), connectTimeout, readTimeout)
 
     suspend fun connect(value: GitHubCredential): Account {
         val id = synchronized(stateLock) { sessionID }

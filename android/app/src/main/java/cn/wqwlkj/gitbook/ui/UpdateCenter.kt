@@ -25,6 +25,7 @@ import cn.wqwlkj.gitbook.data.DownloadCenter
 import cn.wqwlkj.gitbook.data.GitHub
 import cn.wqwlkj.gitbook.data.Release
 import cn.wqwlkj.gitbook.data.Updater
+import cn.wqwlkj.gitbook.data.userMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,7 +51,22 @@ object AppUpdate {
     var taskKey by mutableStateOf<String?>(null)
     var forceNotes by mutableStateOf<String?>(null)
 
+    /** 最近一次检查是否失败（用于在弹窗里给出「浏览器打开下载页」的降级入口）。 */
+    var failed by mutableStateOf(false)
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private suspend fun fetchPolicy(connectTimeout: Int = 16_000, readTimeout: Int = 36_000): UpdatePolicy {
+        val file = GitHub.shared.get<GhFile>(
+            "repos/${Updater.REPO}/contents/update.json",
+            connectTimeout = connectTimeout, readTimeout = readTimeout,
+        )
+        val json = android.util.Base64.decode(
+            file.content.orEmpty().replace("\n", ""),
+            android.util.Base64.DEFAULT,
+        ).decodeToString()
+        return AppJson.decodeFromString<UpdatePolicy>(json)
+    }
 
     /** 启动自动检查：静默执行，只有发现新版本或触发强制更新才弹窗。 */
     fun autoCheck() {
@@ -66,31 +82,40 @@ object AppUpdate {
     private suspend fun run(manual: Boolean) {
         checking = true
         notice = null
+        failed = false
         if (manual) release = null
         // 检查更新期间整体走 MANUAL 模式绕过响应缓存（策略文件与 Release 都要拿到最新）
         val savedMode = cn.wqwlkj.gitbook.data.FetchPolicy.mode
         cn.wqwlkj.gitbook.data.FetchPolicy.mode = cn.wqwlkj.gitbook.data.FetchPolicy.Mode.MANUAL
         try {
-            // 策略文件拉取失败时按无强制更新处理，不阻塞正常使用
-            val policy = runCatching {
-                val file = GitHub.shared.get<GhFile>("repos/${Updater.REPO}/contents/update.json")
-                val json = android.util.Base64.decode(
-                    file.content.orEmpty().replace("\n", ""),
-                    android.util.Base64.DEFAULT,
-                ).decodeToString()
-                AppJson.decodeFromString<UpdatePolicy>(json)
-            }.getOrNull()
+            // 策略文件拉取失败：先退回只读缓存里的策略（避免网络差时漏掉强制更新），都没有再按 0 处理
+            val policy = runCatching { fetchPolicy(6_000, 10_000) }.getOrNull()
+                ?: runCatching {
+                    cn.wqwlkj.gitbook.data.FetchPolicy.mode = cn.wqwlkj.gitbook.data.FetchPolicy.Mode.CACHED
+                    try {
+                        fetchPolicy()
+                    } finally {
+                        cn.wqwlkj.gitbook.data.FetchPolicy.mode = cn.wqwlkj.gitbook.data.FetchPolicy.Mode.MANUAL
+                    }
+                }.getOrNull()
             val minCode = policy?.minVersionCode ?: 0
             forceNotes = policy?.forceNotes
-            val r = Updater.latest()
+            val outcome = Updater.latest()
             checking = false
+            val r = outcome.getOrNull()
             if (r == null) {
-                // 强制更新场景下网络失败也要给出可操作的弹窗
+                failed = true
+                val reason = outcome.exceptionOrNull()?.let {
+                    if (it is kotlinx.coroutines.CancellationException) throw it
+                    it.userMessage
+                } ?: "无法连接 GitHub"
                 if (Updater.currentVersionCode() < minCode) {
+                    // 强制更新场景下网络失败也要给出可操作的弹窗
                     force = true
                     visible = true
+                    notice = "检查失败：$reason 可稍后重试，或在浏览器打开下载页手动下载。"
                 } else if (manual) {
-                    notice = "检查失败，请确认网络后重试。"
+                    notice = "检查失败：$reason 可稍后重试，或在浏览器打开下载页手动下载。"
                 }
                 return
             }
@@ -120,6 +145,15 @@ fun UpdateDialog() {
     val task = AppUpdate.taskKey?.let { key ->
         DownloadCenter.tasks.collectAsState().value.firstOrNull { it.key == key }
     }
+    // 发布说明是 Markdown：走统一渲染器（标题/列表/粗体/代码/链接/表格都支持）
+    val openLink: (String) -> Unit = { url ->
+        if (url.startsWith("http")) runCatching {
+            context.startActivity(
+                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
     AlertDialog(
         onDismissRequest = {
             if (!force && task?.state != DownloadCenter.State.RUNNING) AppUpdate.visible = false
@@ -131,15 +165,6 @@ fun UpdateDialog() {
             )
         },
         text = {
-            // 发布说明是 Markdown：走统一渲染器（标题/列表/粗体/代码/链接/表格都支持）
-            val openLink: (String) -> Unit = { url ->
-                if (url.startsWith("http")) runCatching {
-                    context.startActivity(
-                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                    )
-                }
-            }
             // 发布说明长时弹窗限高约 0.65 屏：只有说明区滚动，下载进度固定在底部不随内容滚走
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -229,13 +254,25 @@ fun UpdateDialog() {
                         }
                     },
                 ) { Text("下载更新", color = pop) }
+                AppUpdate.failed && release == null -> TextButton(
+                    onClick = {
+                        openLink(Updater.RELEASES_PAGE)
+                        if (!force) AppUpdate.visible = false
+                    },
+                ) { Text("浏览器打开下载页", color = pop) }
                 force -> TextButton(onClick = { AppUpdate.manualCheck() }) { Text("重试") }
                 else -> TextButton(onClick = { AppUpdate.visible = false }) { Text("关闭") }
             }
         },
         dismissButton = {
-            if (task?.state == DownloadCenter.State.FAILED) {
-                TextButton(onClick = { task?.let { DownloadCenter.retry(it) } }) { Text("重试") }
+            when {
+                task?.state == DownloadCenter.State.FAILED ->
+                    TextButton(onClick = { task?.let { DownloadCenter.retry(it) } }) { Text("重试") }
+                task?.state == DownloadCenter.State.PAUSED ->
+                    TextButton(onClick = { task?.let { DownloadCenter.retry(it) } }) { Text("继续") }
+                AppUpdate.failed && release == null ->
+                    TextButton(onClick = { AppUpdate.manualCheck() }) { Text("重试") }
+                else -> {}
             }
         },
     )

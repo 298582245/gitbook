@@ -8,6 +8,8 @@ import android.provider.MediaStore
 object Updater {
     const val REPO = "298582245/gitbook"
     const val APK_SUBDIR = "GitBook"
+    /** Release 下载页（检查失败或无 APK 附件时引导用户在浏览器打开）。 */
+    const val RELEASES_PAGE = "https://github.com/298582245/gitbook/releases/latest"
 
     /** 当前版本名（versionName），从 PackageManager 读取。 */
     fun currentVersion(): String = runCatching {
@@ -36,16 +38,22 @@ object Updater {
         return false
     }
 
-    /** 拉取最新 Release；检查更新必须绕过响应缓存，否则可能拿到旧版本信息。 */
-    suspend fun latest(): Release? = runCatching {
+    /**
+     * 拉取最新 Release；检查更新必须绕过响应缓存，否则可能拿到旧版本信息。
+     * 用短超时（连接 6 秒、读取 10 秒），网络不通时尽快失败，不把检查更新拖很久。
+     */
+    suspend fun latest(): Result<Release> = runCatching {
         val saved = FetchPolicy.mode
         FetchPolicy.mode = FetchPolicy.Mode.MANUAL
         try {
-            GitHub.shared.get<Release>("repos/$REPO/releases/latest")
+            GitHub.shared.get<Release>(
+                "repos/$REPO/releases/latest",
+                connectTimeout = 6_000, readTimeout = 10_000,
+            )
         } finally {
             FetchPolicy.mode = saved
         }
-    }.getOrNull()
+    }
 
     fun apkAsset(release: Release): Release.Asset? =
         release.assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
