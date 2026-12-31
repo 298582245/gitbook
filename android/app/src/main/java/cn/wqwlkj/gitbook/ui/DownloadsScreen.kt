@@ -57,6 +57,8 @@ private fun RowAction(label: String, onClick: () -> Unit) {
 @Composable
 fun DownloadsScreen(onBack: () -> Unit) {
     val tasks by DownloadCenter.tasks.collectAsState()
+    // 列表按创建时间从新到旧展示（内部仍按创建顺序追加，展示时反转）
+    val ordered = tasks.asReversed()
     var confirmClear by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
 
@@ -89,8 +91,8 @@ fun DownloadsScreen(onBack: () -> Unit) {
                 contentPadding = PaddingValues(15.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(tasks.size, key = { tasks[it].key }) { index ->
-                    val task = tasks[index]
+                items(ordered.size, key = { ordered[it].key }) { index ->
+                    val task = ordered[index]
                     fun openTask() {
                         if (!cn.wqwlkj.gitbook.data.Downloads.openFile(context, task.repo, task.title)) {
                             android.widget.Toast.makeText(
