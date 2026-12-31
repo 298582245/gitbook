@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -30,7 +31,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +51,17 @@ import cn.wqwlkj.gitbook.data.trimmed
 import cn.wqwlkj.gitbook.data.userMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** 议题状态标记：开放为绿色圆点，已关闭为紫色对勾（与 PR 的绿色/红色区分开）。 */
+@Composable
+private fun IssueStateMark(closed: Boolean) {
+    Text(
+        if (closed) "✓" else "○",
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        color = if (closed) Color(0xFF6F42C1) else Color(0xFF34C759),
+    )
+}
 
 /** 项目讨论区，对应 Discussion.swift 的 Discussion（GitHub Issues 列表）。 */
 @Composable
@@ -111,7 +125,7 @@ fun Discussion(project: Project, onPush: (Route) -> Unit, openWeb: (String) -> U
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
-                            Text("○", fontSize = 12.sp, color = Color(0xFF34C759))
+                            IssueStateMark(issue.closed)
                             Text(
                                 buildString {
                                     append("#${issue.number}  ·  ${issue.user?.login ?: "GitHub"}")
@@ -139,43 +153,171 @@ fun Discussion(project: Project, onPush: (Route) -> Unit, openWeb: (String) -> U
     }
 }
 
-/** 全部议题 / Pull Requests 双列表页（详情页「更多」进入）。 */
+/** 全部议题 / Pull Requests 双列表页（详情页「更多」进入），支持开放/已关闭/全部筛选与分页加载。 */
 @Composable
 fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Unit) {
+    val scope = rememberCoroutineScope()
     var tab by remember { mutableStateOf("议题") } // 议题 / Pull Requests
+    var filter by remember { mutableStateOf("开放") } // 开放 / 已关闭 / 全部
     var issues by remember { mutableStateOf<List<Issue>>(emptyList()) }
     var pulls by remember { mutableStateOf<List<cn.wqwlkj.gitbook.data.PullRequest>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
+    var page by remember { mutableIntStateOf(0) }
     var failure by remember { mutableStateOf<String?>(null) }
+    var moreFailure by remember { mutableStateOf<String?>(null) }
     var revision by remember { mutableIntStateOf(0) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+
+    fun stateParam(): String = when (filter) {
+        "开放" -> "open"
+        "已关闭" -> "closed"
+        else -> "all"
+    }
+
+    // issues 接口会混入 PR：过滤后如果本页为空且还有下一页，继续往后翻（最多连续 5 页）
+    suspend fun fetchIssues(fromPage: Int, state: String): Triple<List<Issue>, Int, Boolean> {
+        val out = mutableListOf<Issue>()
+        var p = fromPage
+        var hasMore = false
+        var fetched = 0
+        while (true) {
+            val raw = GitHub.shared.get<List<Issue>>(
+                "repos/${project.fullName}/issues",
+                mapOf(
+                    "sort" to "updated", "state" to state,
+                    "per_page" to "30", "page" to p.toString(),
+                ),
+            )
+            out += raw.filter { it.pull_request == null }
+            hasMore = raw.size == 30
+            fetched += 1
+            if (out.isNotEmpty() || !hasMore || fetched >= 5) break
+            p += 1
+        }
+        return Triple(out, p, hasMore)
+    }
 
     suspend fun load() {
         loading = true
         failure = null
+        moreFailure = null
         try {
+            val state = stateParam()
             if (tab == "议题") {
-                issues = GitHub.shared.get<List<Issue>>(
-                    "repos/${project.fullName}/issues",
-                    mapOf("sort" to "updated", "state" to "all", "per_page" to "50"),
-                ).filter { it.pull_request == null }
+                val (batch, lastPage, hasMore) = fetchIssues(1, state)
+                issues = batch
+                page = lastPage
+                more = hasMore
             } else {
-                pulls = GitHub.shared.get<List<cn.wqwlkj.gitbook.data.PullRequest>>(
+                val raw = GitHub.shared.get<List<cn.wqwlkj.gitbook.data.PullRequest>>(
                     "repos/${project.fullName}/pulls",
-                    mapOf("sort" to "updated", "state" to "all", "per_page" to "50"),
+                    mapOf(
+                        "sort" to "updated", "state" to state,
+                        "per_page" to "30", "page" to "1",
+                    ),
                 )
+                pulls = raw
+                page = 1
+                more = raw.size == 30
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             failure = e.userMessage
         }
         loading = false
     }
 
-    LaunchedEffect(project.id, tab, revision) { load() }
+    fun loadMore() {
+        if (loading || loadingMore || !more || failure != null) return
+        loadingMore = true
+        moreFailure = null
+        val state = stateParam()
+        val next = page + 1
+        val currentTab = tab
+        scope.launch {
+            try {
+                if (currentTab == "议题") {
+                    val (batch, lastPage, hasMore) = fetchIssues(next, state)
+                    val seen = issues.map { it.number }.toMutableSet()
+                    issues = issues + batch.filter { seen.add(it.number) }
+                    page = lastPage
+                    more = hasMore
+                } else {
+                    val raw = GitHub.shared.get<List<cn.wqwlkj.gitbook.data.PullRequest>>(
+                        "repos/${project.fullName}/pulls",
+                        mapOf(
+                            "sort" to "updated", "state" to state,
+                            "per_page" to "30", "page" to next.toString(),
+                        ),
+                    )
+                    val seen = pulls.map { it.number }.toMutableSet()
+                    pulls = pulls + raw.filter { seen.add(it.number) }
+                    page = next
+                    more = raw.size == 30
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                moreFailure = e.userMessage
+            }
+            loadingMore = false
+        }
+    }
+
+    LaunchedEffect(project.id, tab, filter, revision) {
+        listState.scrollToItem(0)
+        load()
+    }
+
+    // 滚到列表尾部附近自动加载下一页
+    val currentMore by rememberUpdatedState(more)
+    val currentLoading by rememberUpdatedState(loading || loadingMore)
+    val currentFailure by rememberUpdatedState(failure != null || moreFailure != null)
+    val currentCount by rememberUpdatedState(if (tab == "议题") issues.size else pulls.size)
+    LaunchedEffect(listState, tab, filter, revision) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collect { last ->
+                if (currentMore && !currentLoading && !currentFailure &&
+                    currentCount > 0 && last >= currentCount - 4
+                ) {
+                    loadMore()
+                }
+            }
+    }
+
+    val emptyLabel = when (filter) {
+        "开放" -> "没有开放的"
+        "已关闭" -> "没有已关闭的"
+        else -> "没有"
+    }
 
     Column(Modifier.fillMaxSize().background(paper)) {
         TitleBar("议题 · ${project.name}", onBack = onBack)
         // 与源码/动态页同款胶囊分段
         SegmentRow(listOf("议题", "Pull Requests"), tab) { tab = it }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 3.dp),
+        ) {
+            listOf("开放", "已关闭", "全部").forEach { option ->
+                val active = option == filter
+                Text(
+                    option,
+                    fontSize = 12.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    color = if (active) Color.White else secondaryText,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (active) pop else mist)
+                        .clickable { if (!active) filter = option }
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                )
+            }
+        }
         Box(Modifier.weight(1f)) {
             RefreshBox(
                 onRefresh = { load() },
@@ -187,73 +329,90 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
                     }
                     failure != null -> ErrorLine(failure!!) { revision += 1 }
                     tab == "议题" && issues.isEmpty() -> Text(
-                        "没有议题。", fontSize = 14.sp, color = secondaryText,
+                        "${emptyLabel}议题。", fontSize = 14.sp, color = secondaryText,
                         modifier = Modifier.padding(17.dp),
                     )
                     tab != "议题" && pulls.isEmpty() -> Text(
-                        "没有 Pull Requests。", fontSize = 14.sp, color = secondaryText,
+                        "$emptyLabel Pull Requests。", fontSize = 14.sp, color = secondaryText,
                         modifier = Modifier.padding(17.dp),
                     )
                     else -> LazyColumn(
-                        Modifier.fillMaxSize(),
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 17.dp, vertical = 13.dp),
                         verticalArrangement = Arrangement.spacedBy(11.dp),
                     ) {
                         if (tab == "议题") {
-                        items(issues.size) { i ->
-                            val issue = issues[i]
-                            Column(
-                                Modifier.fillMaxWidth().clickable { onPush(Route.Thread(project, issue)) },
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(issue.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3)
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text("○", fontSize = 12.sp, color = Color(0xFF34C759))
-                                    Text(
-                                        buildString {
-                                            append("#${issue.number}  ·  ${issue.user?.login ?: "GitHub"}")
-                                            issue.createdAt?.takeIf { it.isNotBlank() }?.let { append("  ·  ${relativeTime(it)}") }
-                                        },
-                                        fontSize = 12.sp, color = secondaryText,
-                                    )
-                                    Spacer(Modifier.weight(1f))
-                                    Text("💬 ${issue.comments}", fontSize = 12.sp, color = secondaryText)
+                            items(count = issues.size, key = { issues[it].number }) { i ->
+                                val issue = issues[i]
+                                Column(
+                                    Modifier.fillMaxWidth().clickable { onPush(Route.Thread(project, issue)) },
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(issue.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        IssueStateMark(issue.closed)
+                                        Text(
+                                            buildString {
+                                                append("#${issue.number}  ·  ${issue.user?.login ?: "GitHub"}")
+                                                issue.createdAt?.takeIf { it.isNotBlank() }?.let { append("  ·  ${relativeTime(it)}") }
+                                            },
+                                            fontSize = 12.sp, color = secondaryText,
+                                        )
+                                        Spacer(Modifier.weight(1f))
+                                        Text("💬 ${issue.comments}", fontSize = 12.sp, color = secondaryText)
+                                    }
                                 }
+                                HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
                             }
-                            HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                        } else {
+                            items(count = pulls.size, key = { pulls[it].number }) { i ->
+                                val pr = pulls[i]
+                                Column(
+                                    Modifier.fillMaxWidth().clickable { onPush(Route.PullRequest(project, pr.number)) },
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(pr.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text("⇄", fontSize = 12.sp, color = Color(pr.statusColor))
+                                        Text(
+                                            buildString {
+                                                append("#${pr.number}  ·  ${pr.user?.login ?: "GitHub"}")
+                                                pr.createdAt?.takeIf { it.isNotBlank() }?.let { append("  ·  ${relativeTime(it)}") }
+                                            },
+                                            fontSize = 12.sp, color = secondaryText,
+                                        )
+                                        Spacer(Modifier.weight(1f))
+                                        Text(
+                                            pr.status, fontSize = 12.sp,
+                                            color = Color(pr.statusColor),
+                                        )
+                                    }
+                                }
+                                HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                            }
                         }
-                    } else {
-                        items(pulls.size) { i ->
-                            val pr = pulls[i]
-                            Column(
-                                Modifier.fillMaxWidth().clickable { onPush(Route.PullRequest(project, pr.number)) },
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(pr.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3)
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text("⇄", fontSize = 12.sp, color = Color(pr.statusColor))
-                                    Text(
-                                        buildString {
-                                            append("#${pr.number}  ·  ${pr.user?.login ?: "GitHub"}")
-                                            pr.createdAt?.takeIf { it.isNotBlank() }?.let { append("  ·  ${relativeTime(it)}") }
-                                        },
-                                        fontSize = 12.sp, color = secondaryText,
+                        item {
+                            Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                when {
+                                    loadingMore -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                    moreFailure != null -> Text(
+                                        "加载失败，点击重试", fontSize = 12.sp, color = pop,
+                                        modifier = Modifier.clickable { loadMore() },
                                     )
-                                    Spacer(Modifier.weight(1f))
-                                    Text(
-                                        pr.status, fontSize = 12.sp,
-                                        color = Color(pr.statusColor),
+                                    more -> Text(
+                                        "加载更多", fontSize = 12.sp, color = pop,
+                                        modifier = Modifier.clickable { loadMore() },
                                     )
+                                    else -> Text("已经到底了", fontSize = 12.sp, color = secondaryText)
                                 }
                             }
-                            HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
                         }
                     }
                 }
             }
         }
     }
-}
 }
 
 /** 议题详情与回复，对应 Discussion.swift 的 ThreadPage。 */

@@ -198,12 +198,14 @@ data class Issue(
     val title: String,
     val user: Account? = null,
     val body: String? = null,
+    val state: String = "open", // open / closed
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("html_url") val htmlUrl: String,
     val pull_request: kotlinx.serialization.json.JsonObject? = null,
     val locked: Boolean = false,
 ) {
     val id: Int get() = number
+    val closed: Boolean get() = state == "closed"
 }
 
 @Serializable
