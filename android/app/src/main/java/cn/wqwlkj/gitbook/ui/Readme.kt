@@ -72,7 +72,7 @@ object Readme {
     fun previewImages(text: String, project: Project): List<String> {
         val base = "https://raw.githubusercontent.com/${project.fullName}/${project.defaultBranch ?: "HEAD"}/"
         val candidates = Regex("!\\[[^\\]]*\\]\\(([^)\\n]+)\\)|<img[^>]*?src=[\"']([^\"']+)[\"']")
-            .findAll(text)
+            .findAll(expandReferenceLinks(text))
         val blocked = listOf(
             "badge", "shield", "logo", "icon", "sponsor", "discord", "workflow", "opencollective", ".svg", "avatar", "telegram",
         )
@@ -98,12 +98,62 @@ object Readme {
         return urls
     }
 
-    /** 纯文本化（供摘要等场景）：去掉 HTML 标签与图片标记，收敛空行。 */
+    /** 纯文本化（供摘要等场景）：去掉 HTML 标签、图片标记与引用定义，收敛空行。 */
     fun render(text: String): String =
         text.replace(Regex("<[^>\\n]+>"), "")
+            .replace(Regex("(?m)^[ \\t]{0,3}\\[[^\\]\\n]+]:[ \\t]*\\S+.*$"), "")
             .replace(Regex("!\\[[^\\]]*\\]\\([^\\n)]*\\)"), "")
             .replace(Regex("\n{3,}"), "\n\n")
             .trim()
+}
+
+/** 引用式链接定义行：[id]: url "可选 title" */
+private val refDefRe = Regex("^[ \\t]{0,3}\\[([^\\]\\n]+)]:[ \\t]*<?([^\\s>]+)>?(?:[ \\t]+.*)?$", RegexOption.MULTILINE)
+
+/** 引用 id 规范化：去空白、转小写、连续空白合并。 */
+private fun refId(raw: String): String = raw.trim().lowercase().replace(Regex("\\s+"), " ")
+
+/**
+ * 展开 Markdown 引用式链接/图片（GitHub 徽章行常见写法）：
+ * 先收集 `[id]: url` 定义并清空定义行（保留行数，行号对齐），
+ * 再把 [![alt][img]][link]、![alt][img]、[text][ref]、[ref] 改写成内联形式。
+ */
+private fun expandReferenceLinks(s: String): String {
+    if (!refDefRe.containsMatchIn(s)) return s
+    val defs = LinkedHashMap<String, String>()
+    val body = refDefRe.replace(s) { m ->
+        val id = refId(m.groupValues[1])
+        if (id !in defs) defs[id] = m.groupValues[2].trim()
+        ""
+    }
+    if (defs.isEmpty()) return s
+    var out = body
+    // 链接图片：[![alt][img]][link]
+    out = Regex("\\[!\\[([^\\]\\n]*)]\\[([^\\]\\n]+)]]\\[([^\\]\\n]+)]").replace(out) { m ->
+        val img = defs[refId(m.groupValues[2])]
+        val link = defs[refId(m.groupValues[3])]
+        if (img != null && link != null) "[![${m.groupValues[1]}]($img)]($link)" else m.value
+    }
+    // 图片：![alt][img] 或 ![alt][]
+    out = Regex("!\\[([^\\]\\n]*)]\\[([^\\]\\n]*)]").replace(out) { m ->
+        val id = refId(m.groupValues[2].ifEmpty { m.groupValues[1] })
+        val img = defs[id]
+        if (img != null) "![${m.groupValues[1]}]($img)" else m.value
+    }
+    // 链接：[text][ref] 或 [text][]
+    out = Regex("\\[([^\\]\\n]+)]\\[([^\\]\\n]*)]").replace(out) { m ->
+        val text = m.groupValues[1]
+        val id = refId(m.groupValues[2].ifEmpty { text })
+        val url = defs[id]
+        if (url != null) "[$text]($url)" else m.value
+    }
+    // 折叠简写：[ref]（排除已是 ![alt](...)、[text](...) 的部分）
+    out = Regex("(?<![\\]!\\\\])\\[([^\\]\\n]+)](?!\\()").replace(out) { m ->
+        val id = refId(m.groupValues[1])
+        val url = defs[id]
+        if (url != null) "[${m.groupValues[1]}]($url)" else m.value
+    }
+    return out
 }
 
 /** 「阅读」模式的 Markdown 块。 */
@@ -305,6 +355,7 @@ private fun prep(raw0: String): String {
     s = s.replace(Regex("(?is)</?(p|div)\\b[^>]*>"), "")
     s = Regex("(?is)<table[^>]*>(.*?)</table>").replace(s) { m -> htmlTableToMd(m.groupValues[1]) }
     s = s.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+    s = expandReferenceLinks(s)
     return s
 }
 
