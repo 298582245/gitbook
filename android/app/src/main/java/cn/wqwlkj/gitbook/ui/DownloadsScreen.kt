@@ -38,6 +38,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.wqwlkj.gitbook.data.DownloadCenter
 
+/** 下载时间：当年显示 MM-dd HH:mm，跨年显示完整日期；没有记录时间（旧版本任务）返回空串。 */
+private fun downloadDate(time: Long): String {
+    if (time <= 0L) return ""
+    val now = java.util.Calendar.getInstance()
+    val then = java.util.Calendar.getInstance().apply { timeInMillis = time }
+    val pattern = if (now.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR)) {
+        "MM-dd HH:mm"
+    } else {
+        "yyyy-MM-dd HH:mm"
+    }
+    return java.text.SimpleDateFormat(pattern, java.util.Locale.US).format(java.util.Date(time))
+}
+
 /** 下载卡片右上角的小文字操作按钮。 */
 @Composable
 private fun RowAction(label: String, onClick: () -> Unit) {
@@ -153,8 +166,15 @@ fun DownloadsScreen(onBack: () -> Unit) {
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${task.repo} · ${task.kind}", fontSize = 12.sp, color = secondaryText)
-                            Spacer(Modifier.weight(1f))
+                            val date = downloadDate(task.createdAt)
+                            Text(
+                                "${task.repo} · ${task.kind}" + if (date.isNotEmpty()) " · $date" else "",
+                                fontSize = 12.sp, color = secondaryText,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(Modifier.size(6.dp))
                             when (task.state) {
                                 DownloadCenter.State.RUNNING -> {
                                     val done = task.total > 0 && task.downloaded >= task.total

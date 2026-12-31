@@ -45,6 +45,7 @@ object DownloadCenter {
         var error: String? = null,
         var unpacked: Boolean = false,
         var info: String? = null,  // 临时状态文字（解压进度 / 解压结果）
+        val createdAt: Long = System.currentTimeMillis(),
     )
 
     @Serializable
@@ -61,6 +62,7 @@ object DownloadCenter {
         val state: Int = 0,        // 0=进行中(重启后视为中断/暂停) 1=完成 2=失败 3=暂停
         val error: String? = null,
         val unpacked: Boolean = false,
+        val createdAt: Long = 0L,
     )
 
     val tasks = MutableStateFlow<List<Task>>(emptyList())
@@ -123,6 +125,7 @@ object DownloadCenter {
         },
         error = error,
         unpacked = unpacked,
+        createdAt = createdAt,
     )
 
     private fun persist() {
@@ -139,6 +142,7 @@ object DownloadCenter {
                 },
                 it.error,
                 it.unpacked,
+                it.createdAt,
             )
         }
         synchronized(ioLock) {
