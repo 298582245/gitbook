@@ -281,7 +281,7 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
             suggestionLoading = false
             return@LaunchedEffect
         }
-        delay(400)
+        delay(600)
         suggestionLoading = true
         try {
             suggestionRepos = GitHub.shared.search(input.trim(), page = 1, size = 5)
