@@ -34,6 +34,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -77,19 +78,31 @@ private val searchLanguages = listOf(
     "全部语言", "Swift", "Python", "TypeScript", "JavaScript", "Dart", "Go", "Rust", "Java", "Kotlin", "C", "C++",
 )
 private val searchSorts = listOf("综合", "最多 Star", "最近更新")
-private val searchHints = listOf("LocalSend", "AI", "Excalidraw", "苹果", "Swift", "照片", "Rust")
+private val searchTypes = listOf("仓库", "用户", "议题")
+private val searchHot = listOf(
+    "AI Agent", "MCP", "LocalSend", "Excalidraw", "Rust", "SwiftUI", "自托管", "Kubernetes", "Obsidian",
+)
+
+private fun sortParam(sort: String): String = when (sort) {
+    "最多 Star" -> "stars"
+    "最近更新" -> "updated"
+    else -> ""
+}
 
 /**
  * 搜索会话：状态放在对象里跨组合存活。
  * 推入详情页会卸载 SearchScreen 的组合，remember 会丢状态导致返回后回到输入页；
- * 会话对象保住关键词/结果/滚动位置，返回时仍在结果列表。
+ * 会话对象保住关键词/类型/结果/滚动位置，返回时仍在结果列表。
  */
 object SearchSession {
     val input = mutableStateOf("")
     val selection = mutableStateOf("")
+    val type = mutableStateOf("仓库") // 仓库 / 用户 / 议题
     val sort = mutableStateOf("综合")
     val language = mutableStateOf("全部语言")
     val results = mutableStateOf<List<Project>>(emptyList())
+    val users = mutableStateOf<List<cn.wqwlkj.gitbook.data.Account>>(emptyList())
+    val issues = mutableStateOf<List<cn.wqwlkj.gitbook.data.SearchIssue>>(emptyList())
     val page = mutableIntStateOf(0)
     val more = mutableStateOf(false)
     val error = mutableStateOf<String?>(null)
@@ -100,9 +113,12 @@ object SearchSession {
     fun reset() {
         input.value = ""
         selection.value = ""
+        type.value = "仓库"
         sort.value = "综合"
         language.value = "全部语言"
         results.value = emptyList()
+        users.value = emptyList()
+        issues.value = emptyList()
         page.intValue = 0
         more.value = false
         error.value = null
@@ -110,8 +126,8 @@ object SearchSession {
         scrollIndex.intValue = 0
     }
 
-    fun queryKey(selection: String, sort: String, language: String) =
-        "$selection\u0001$sort\u0001$language"
+    fun queryKey(type: String, selection: String, sort: String, language: String) =
+        "$type\u0001$selection\u0001$sort\u0001$language"
 }
 
 /**
@@ -128,30 +144,83 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
     // 状态委托给 SearchSession：进详情页返回后仍在结果列表
     var input by SearchSession.input
     var selection by SearchSession.selection
+    var type by SearchSession.type
     var sort by SearchSession.sort
     var language by SearchSession.language
 
     var results by SearchSession.results
+    var users by SearchSession.users
+    var issues by SearchSession.issues
     var page by SearchSession.page
     var more by SearchSession.more
     var loading by remember { mutableStateOf(false) }
     var error by SearchSession.error
+    var revision by remember { mutableIntStateOf(0) }
+    var suggestionRepos by remember { mutableStateOf<List<Project>>(emptyList()) }
+    var suggestionLoading by remember { mutableStateOf(false) }
+
+    suspend fun fetchFirst(targetType: String) {
+        when (targetType) {
+            "用户" -> {
+                val batch = GitHub.shared.searchUsers(selection, page = 1, size = 24)
+                users = batch
+                page = 1
+                more = batch.size == 24
+            }
+            "议题" -> {
+                val batch = GitHub.shared.searchIssues(selection, page = 1, size = 24)
+                issues = batch
+                page = 1
+                more = batch.size == 24
+            }
+            else -> {
+                val batch = GitHub.shared.search(
+                    query = queryFor(selection, language),
+                    sort = sortParam(sort),
+                    page = 1, size = 24,
+                )
+                results = batch
+                page = 1
+                more = batch.size == 24
+            }
+        }
+    }
 
     fun loadNext() {
-        if (loading || error != null || selection.isEmpty()) return
+        if (loading || error != null || selection.isEmpty() || !more) return
+        val targetType = type
         loading = true
         scope.launch {
-            runCatching {
-                GitHub.shared.search(
-                    query = queryFor(selection, language),
-                    sort = if (sort == "最多 Star") "stars" else if (sort == "最近更新") "updated" else "",
-                    page = page + 1, size = 24,
-                )
-            }.onSuccess { batch ->
-                results = (results + batch).distinctBy { it.id }
-                page += 1
-                more = batch.size == 24
-            }.onFailure { e -> error = e.userMessage }
+            try {
+                when (targetType) {
+                    "用户" -> {
+                        val batch = GitHub.shared.searchUsers(selection, page = page + 1, size = 24)
+                        users = (users + batch).distinctBy { it.id }
+                        page += 1
+                        more = batch.size == 24
+                    }
+                    "议题" -> {
+                        val batch = GitHub.shared.searchIssues(selection, page = page + 1, size = 24)
+                        issues = (issues + batch).distinctBy { it.repoFull to it.number }
+                        page += 1
+                        more = batch.size == 24
+                    }
+                    else -> {
+                        val batch = GitHub.shared.search(
+                            query = queryFor(selection, language),
+                            sort = sortParam(sort),
+                            page = page + 1, size = 24,
+                        )
+                        results = (results + batch).distinctBy { it.id }
+                        page += 1
+                        more = batch.size == 24
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.userMessage
+            }
             loading = false
         }
     }
@@ -162,15 +231,8 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
         loading = true
         error = null
         try {
-            val batch = GitHub.shared.search(
-                query = queryFor(selection, language),
-                sort = if (sort == "最多 Star") "stars" else if (sort == "最近更新") "updated" else "",
-                page = 1, size = 24,
-            )
-            results = batch
-            page = 1
-            more = batch.size == 24
-            SearchSession.queriedKey.value = SearchSession.queryKey(selection, sort, language)
+            fetchFirst(type)
+            SearchSession.queriedKey.value = SearchSession.queryKey(type, selection, sort, language)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -180,31 +242,55 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
         }
     }
 
-    // 选择词或筛选变化：延迟 300ms 重查第一页（对应 Swift .task(id:)）
-    LaunchedEffect(selection, sort, language) {
+    // 选择词、类型或筛选变化：延迟 300ms 重查第一页（对应 Swift .task(id:)）
+    LaunchedEffect(type, selection, sort, language, revision) {
         if (selection.isEmpty()) return@LaunchedEffect
-        val key = SearchSession.queryKey(selection, sort, language)
+        val key = SearchSession.queryKey(type, selection, sort, language)
+        val hasData = when (type) {
+            "用户" -> users.isNotEmpty()
+            "议题" -> issues.isNotEmpty()
+            else -> results.isNotEmpty()
+        }
         // 返回重组时条件没变且结果已在，直接沿用，不清空列表
-        if (key == SearchSession.queriedKey.value && results.isNotEmpty()) return@LaunchedEffect
+        if (key == SearchSession.queriedKey.value && hasData) return@LaunchedEffect
         delay(300)
-        results = emptyList()
+        when (type) {
+            "用户" -> users = emptyList()
+            "议题" -> issues = emptyList()
+            else -> results = emptyList()
+        }
         page = 0
         more = false
         error = null
         loading = true
-        runCatching {
-            GitHub.shared.search(
-                query = queryFor(selection, language),
-                sort = if (sort == "最多 Star") "stars" else if (sort == "最近更新") "updated" else "",
-                page = 1, size = 24,
-            )
-        }.onSuccess { batch ->
-            results = batch
-            page = 1
-            more = batch.size == 24
+        try {
+            fetchFirst(type)
             SearchSession.queriedKey.value = key
-        }.onFailure { e -> error = e.userMessage }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.userMessage
+        }
         loading = false
+    }
+
+    // 输入联想：未提交时按关键词远程搜索几个相关仓库（去抖 400ms）
+    LaunchedEffect(input, selection) {
+        if (selection.isNotEmpty() || input.trim().length < 2) {
+            suggestionRepos = emptyList()
+            suggestionLoading = false
+            return@LaunchedEffect
+        }
+        delay(400)
+        suggestionLoading = true
+        try {
+            suggestionRepos = GitHub.shared.search(input.trim(), page = 1, size = 5)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            suggestionRepos = emptyList()
+        }
+        suggestionLoading = false
     }
 
     LaunchedEffect(initial) {
@@ -265,6 +351,28 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
                 }
             }
     }
+    val userListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val issueListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(userListState, type, selection, revision) {
+        snapshotFlow { userListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collect { last ->
+                if (type == "用户" && more && !loading && error == null &&
+                    users.isNotEmpty() && last >= users.size - 3
+                ) loadNext()
+            }
+    }
+    LaunchedEffect(issueListState, type, selection, revision) {
+        snapshotFlow { issueListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collect { last ->
+                if (type == "议题" && more && !loading && error == null &&
+                    issues.isNotEmpty() && last >= issues.size - 3
+                ) loadNext()
+            }
+    }
+    val retryLoad: () -> Unit = {
+        error = null
+        if (page == 0) revision += 1 else loadNext()
+    }
 
     Column(Modifier.fillMaxSize().background(mist)) {
         // 搜索框行
@@ -320,60 +428,103 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
                     .padding(horizontal = 8.dp, vertical = 10.dp),
             )
         }
+        if (selection.isNotEmpty()) {
+            TextSegmentRow(searchTypes, type) { type = it }
+        }
         if (selection.isEmpty()) {
-            // 提示列表：最近搜索 + 试试这些项目
+            // 提示列表：搜索当前输入 / 最近搜索（可单条删除或清空）/ 热门搜索 / 输入联想
+            val key = input.trim()
+            val historyMatches = if (key.isEmpty()) data.recentQueries
+            else data.recentQueries.filter { it.contains(key, ignoreCase = true) }
+            val hotMatches = if (key.isEmpty()) searchHot
+            else searchHot.filter { it.contains(key, ignoreCase = true) }
+            val localProjects = if (key.isEmpty()) emptyList()
+            else Story.projects.filter { it.matches(key) }.take(5)
+            val remote = if (key.isNotEmpty()) suggestionRepos.filter { r -> localProjects.none { it.id == r.id } }
+            else emptyList()
             LazyColumn(Modifier.fillMaxSize()) {
-                if (data.recentQueries.isNotEmpty()) {
+                if (key.isNotEmpty()) {
                     item {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        ) {
-                            Text("最近搜索", fontSize = 13.sp, color = secondaryText, modifier = Modifier.weight(1f))
-                            Text(
-                                "清空", fontSize = 13.sp, color = pop,
-                                modifier = Modifier.clickable {
-                                    Library.shared.edit { it.copy(recentQueries = emptyList()) }
-                                },
-                            )
-                        }
-                    }
-                    items(data.recentQueries) { term ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { submitSearch(term) }
+                                .clickable { submitSearch(key) }
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                         ) {
-                            Icon(Icons.Filled.History, null, tint = secondaryText, modifier = Modifier.size(18.dp))
-                            Text(term, fontSize = 15.sp, maxLines = 1)
+                            Icon(Icons.Filled.Search, null, tint = pop, modifier = Modifier.size(18.dp))
+                            Text("搜索「$key」", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = pop)
                         }
                     }
                 }
-                item {
-                    Text(
-                        "试试这些项目",
-                        fontSize = 13.sp, color = secondaryText,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
+                if (historyMatches.isNotEmpty()) {
+                    item {
+                        SectionHeader("最近搜索", if (key.isEmpty()) "清空" else null) {
+                            Library.shared.edit { it.copy(recentQueries = emptyList()) }
+                        }
+                    }
+                    items(historyMatches, key = { "history-$it" }) { term ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { submitSearch(term) }
+                                .padding(start = 16.dp, end = 8.dp),
+                        ) {
+                            Icon(Icons.Filled.History, null, tint = secondaryText, modifier = Modifier.size(18.dp))
+                            Text(
+                                term, fontSize = 15.sp, maxLines = 1,
+                                modifier = Modifier.weight(1f).padding(start = 10.dp, top = 12.dp, bottom = 12.dp),
+                            )
+                            Icon(
+                                Icons.Filled.Close, "删除这条历史",
+                                tint = secondaryText,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable {
+                                        Library.shared.edit { d ->
+                                            d.copy(recentQueries = d.recentQueries.filter { it != term })
+                                        }
+                                    }
+                                    .padding(3.dp),
+                            )
+                        }
+                    }
                 }
-                items(searchHints) { hint ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { submitSearch(hint) }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                    ) {
-                        Icon(Icons.Filled.ArrowOutward, null, tint = secondaryText, modifier = Modifier.size(16.dp))
-                        Text(hint, fontSize = 15.sp, maxLines = 1)
+                if (hotMatches.isNotEmpty()) {
+                    item { SectionHeader("热门搜索") }
+                    item { HotWords(hotMatches) { submitSearch(it) } }
+                }
+                if (localProjects.isNotEmpty()) {
+                    item { SectionHeader("精选项目") }
+                    items(localProjects.size, key = { "local-${localProjects[it].id}" }) { i ->
+                        val p = localProjects[i]
+                        SuggestionRow(p.avatar, p.fullName, p.description ?: p.language.orEmpty()) {
+                            onPush(Route.Detail(p))
+                        }
+                    }
+                }
+                if (key.isNotEmpty() && (remote.isNotEmpty() || suggestionLoading)) {
+                    item { SectionHeader("相关项目") }
+                    if (remote.isEmpty()) {
+                        item {
+                            Text(
+                                "正在联想…", fontSize = 12.sp, color = secondaryText,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                    items(remote.size, key = { "remote-${remote[it].id}" }) { i ->
+                        val p = remote[i]
+                        SuggestionRow(p.avatar, p.fullName, p.description ?: p.language.orEmpty()) {
+                            onPush(Route.Detail(p))
+                        }
                     }
                 }
             }
-        } else {
+        } else if (type == "仓库") {
             // 筛选行：排序并排文字选择 + 语言下拉
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -411,17 +562,161 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
                         item { EmptyState("没有找到「$selection」", "换个关键词，或检查拼写试试。") }
                     }
                     items(groups.size) { index -> WaterfallGroup(groups[index], onOpen = { onPush(Route.Detail(it)) }) }
-                    item {
-                        Box(Modifier.fillMaxWidth().height(58.dp), contentAlignment = Alignment.Center) {
-                            when {
-                                error != null -> ErrorLine(error!!) { error = null; loadNext() }
-                                loading -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = pop)
-                                more -> Text("加载更多项目", fontSize = 12.sp, color = secondaryText)
-                                results.isNotEmpty() -> Text("已经到底了", fontSize = 12.sp, color = secondaryText)
+                    item { SearchFooter(loading, error, more, results.isNotEmpty() || matched.isNotEmpty(), retryLoad) { loadNext() } }
+                }
+            }
+        } else if (type == "用户") {
+            RefreshBox(onRefresh = { refreshWork() }, modifier = Modifier.weight(1f)) {
+                LazyColumn(state = userListState, modifier = Modifier.fillMaxSize()) {
+                    if (users.isEmpty() && !loading && error == null) {
+                        item { EmptyState("没有找到「$selection」", "换个关键词，或检查拼写试试。") }
+                    }
+                    items(users.size, key = { users[it].id }) { i ->
+                        val user = users[i]
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onPush(Route.Author(user, null)) }
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                        ) {
+                            AccountBadge(user, 40.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text(user.login, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text("GitHub 用户", fontSize = 12.sp, color = secondaryText)
+                            }
+                            Text("›", fontSize = 16.sp, color = secondaryText)
+                        }
+                        HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                    }
+                    item { SearchFooter(loading, error, more, users.isNotEmpty(), retryLoad) { loadNext() } }
+                }
+            }
+        } else {
+            RefreshBox(onRefresh = { refreshWork() }, modifier = Modifier.weight(1f)) {
+                LazyColumn(state = issueListState, modifier = Modifier.fillMaxSize()) {
+                    if (issues.isEmpty() && !loading && error == null) {
+                        item { EmptyState("没有找到「$selection」", "换个关键词，或检查拼写试试。") }
+                    }
+                    items(issues.size, key = { "${issues[it].repoFull}#${issues[it].number}" }) { i ->
+                        val hit = issues[i]
+                        val closed = hit.state == "closed"
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = hit.repoFull.isNotEmpty()) {
+                                    onPush(Route.Thread(hit.project, hit.issue))
+                                }
+                                .padding(horizontal = 16.dp, vertical = 11.dp),
+                        ) {
+                            Text(hit.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 2)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Text(
+                                    if (closed) "✓" else "○",
+                                    fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                    color = if (closed) Color(0xFF6F42C1) else Color(0xFF34C759),
+                                )
+                                Text(
+                                    "${hit.repoFull} #${hit.number} · ${hit.user?.login ?: "GitHub"}",
+                                    fontSize = 12.sp, color = secondaryText, maxLines = 1,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text("💬 ${hit.comments}", fontSize = 12.sp, color = secondaryText)
                             }
                         }
+                        HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
                     }
+                    item { SearchFooter(loading, error, more, issues.isNotEmpty(), retryLoad) { loadNext() } }
                 }
+            }
+        }
+    }
+}
+
+/** 列表底部状态：加载中 / 加载失败可重试 / 加载更多 / 到底了。 */
+@Composable
+private fun SearchFooter(
+    loading: Boolean,
+    error: String?,
+    more: Boolean,
+    hasResults: Boolean,
+    onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+) {
+    Box(Modifier.fillMaxWidth().height(58.dp), contentAlignment = Alignment.Center) {
+        when {
+            error != null -> ErrorLine(error, onRetry)
+            loading -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = pop)
+            more -> Text(
+                "加载更多", fontSize = 12.sp, color = secondaryText,
+                modifier = Modifier.clickable(onClick = onLoadMore),
+            )
+            hasResults -> Text("已经到底了", fontSize = 12.sp, color = secondaryText)
+        }
+    }
+}
+
+/** 搜索提示区的小节标题（可选右侧文字操作，如「清空」）。 */
+@Composable
+private fun SectionHeader(title: String, action: String? = null, onAction: () -> Unit = {}) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Text(title, fontSize = 13.sp, color = secondaryText, modifier = Modifier.weight(1f))
+        if (action != null) {
+            Text(action, fontSize = 13.sp, color = pop, modifier = Modifier.clickable(onClick = onAction))
+        }
+    }
+}
+
+/** 热门搜索词，自动换行排列。 */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun HotWords(words: List<String>, onPick: (String) -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        words.forEach { word ->
+            Text(
+                word,
+                fontSize = 13.sp,
+                color = ink,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(paper)
+                    .clickable { onPick(word) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+/** 输入联想 / 精选匹配的一行项目。 */
+@Composable
+private fun SuggestionRow(avatar: String, title: String, subtitle: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
+    ) {
+        Box(
+            Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(mist),
+            contentAlignment = Alignment.Center,
+        ) {
+            Picture(avatar, Modifier.fillMaxSize(), limit = 100)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            if (subtitle.isNotBlank()) {
+                Text(subtitle, fontSize = 12.sp, color = secondaryText, maxLines = 1)
             }
         }
     }

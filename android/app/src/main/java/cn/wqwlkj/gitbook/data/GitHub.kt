@@ -293,6 +293,26 @@ class GitHub private constructor() {
         return result.items
     }
 
+    /** 搜索用户（/search/users）。 */
+    suspend fun searchUsers(query: String, page: Int = 1, size: Int = 24): List<Account> {
+        val args = mapOf(
+            "q" to query,
+            "per_page" to size.toString(),
+            "page" to page.toString(),
+        )
+        return get("search/users", args, UserResults.serializer()).items
+    }
+
+    /** 搜索议题（/search/issues，限定 type:issue 排除 PR）。 */
+    suspend fun searchIssues(query: String, page: Int = 1, size: Int = 24): List<SearchIssue> {
+        val args = mapOf(
+            "q" to "$query type:issue",
+            "per_page" to size.toString(),
+            "page" to page.toString(),
+        )
+        return get("search/issues", args, IssueResults.serializer()).items
+    }
+
     suspend fun following(): List<Account> {
         if (synchronized(stateLock) { credential } == null) {
             throw ServiceError("请重新授权 GitHub 以同步关注。")
@@ -431,3 +451,9 @@ class GitHub private constructor() {
 
 @kotlinx.serialization.Serializable
 private data class Results(val items: List<Project>)
+
+@kotlinx.serialization.Serializable
+private data class UserResults(val items: List<Account>)
+
+@kotlinx.serialization.Serializable
+private data class IssueResults(val items: List<SearchIssue>)

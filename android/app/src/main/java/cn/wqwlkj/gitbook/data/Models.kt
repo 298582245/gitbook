@@ -208,6 +208,37 @@ data class Issue(
     val closed: Boolean get() = state == "closed"
 }
 
+/** GitHub 议题搜索（/search/issues）结果项。 */
+@Serializable
+data class SearchIssue(
+    val number: Int,
+    val title: String = "",
+    val state: String = "open",
+    val comments: Int = 0,
+    val user: Account? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("html_url") val htmlUrl: String = "",
+    @SerialName("repository_url") val repositoryUrl: String? = null,
+) {
+    /** repository_url 形如 https://api.github.com/repos/owner/repo */
+    val repoFull: String
+        get() = repositoryUrl?.substringAfter("/repos/", "")?.trim('/') ?: ""
+
+    val project: Project
+        get() = Project(fullName = repoFull.ifEmpty { "unknown/unknown" })
+
+    val issue: Issue
+        get() = Issue(
+            number = number,
+            comments = comments,
+            title = title,
+            user = user,
+            state = state,
+            createdAt = createdAt,
+            htmlUrl = htmlUrl,
+        )
+}
+
 @Serializable
 data class Comment(
     // GitHub 评论的全局 id 已超过 32 位 Int 上限（>21 亿），必须用 Long
