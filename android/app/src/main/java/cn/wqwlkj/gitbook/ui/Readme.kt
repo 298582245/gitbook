@@ -149,13 +149,26 @@ private val taskListRe = Regex("^\\[( |x|X)\\]\\s*")
 /** HTML 图片标签（议题正文常见，可跨多行）：提取 src。 */
 private val imgTagRe = Regex("<img\\b[^>]*?\\bsrc=[\"']([^\"']+)[\"'][^>]*>", RegexOption.IGNORE_CASE)
 
-/** <img src="..."> 标签统一转成独立行的 ![alt](src)，交给既有 Markdown 图片管线渲染。 */
+/** <img src="..."> 标签统一转成 ![alt](src)，交给既有 Markdown 图片管线渲染。
+ *  普通正文里独立成行（整行图片）；表格行（以 | 开头）里保持行内，否则拆行会破坏表格结构。 */
 private fun normalizeImageTags(raw: String): String =
     imgTagRe.replace(raw) { m ->
         val src = m.groupValues[1].trim()
         val alt = htmlAttr(m.value, "alt").replace("]", " ")
-        if (src.isEmpty()) "" else "\n\n![$alt]($src)\n\n"
+        when {
+            src.isEmpty() -> ""
+            isTableLineAt(raw, m.range.first) -> "![$alt]($src)"
+            else -> "\n\n![$alt]($src)\n\n"
+        }
     }
+
+/** 判断 raw 中 index 所在行是否为 Markdown 表格行（以 | 开头）。 */
+private fun isTableLineAt(raw: String, index: Int): Boolean {
+    val start = raw.lastIndexOf('\n', (index - 1).coerceAtLeast(0)).let { if (it < 0) 0 else it + 1 }
+    val end = raw.indexOf('\n', index).let { if (it < 0) raw.length else it }
+    val line = raw.substring(start.coerceAtMost(end), end).trim()
+    return line.startsWith("|")
+}
 
 /** 取 HTML 标签中某个属性的值（双引号或单引号）。 */
 private fun htmlAttr(tag: String, name: String): String =
@@ -791,8 +804,8 @@ private fun TableCell(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 imgs.forEach { img ->
                     MarkdownImage(
-                        img, Modifier.weight(imgs.size.toFloat()),
-                        onOpen = { onOpen(img) }, onLink = onLink,
+                        img, Modifier,
+                        onOpen = { onOpen(img) }, onLink = onLink, compact = true,
                     )
                 }
             }
@@ -813,6 +826,7 @@ private fun MarkdownImage(
     modifier: Modifier = Modifier,
     onOpen: () -> Unit = {},
     onLink: (String) -> Unit = {},
+    compact: Boolean = false,
 ) {
     var bitmap by remember(img.url) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var failed by remember(img.url) { mutableStateOf(false) }
@@ -857,7 +871,7 @@ private fun MarkdownImage(
     Box(modifier.then(gate)) {
         when {
             loaded != null -> Box(
-                Modifier.fillMaxWidth().height(170.dp).clickable { open() },
+                (if (compact) Modifier.size(40.dp) else Modifier.fillMaxWidth().height(170.dp)).clickable { open() },
                 contentAlignment = Alignment.Center,
             ) {
                 androidx.compose.foundation.Image(
@@ -881,7 +895,10 @@ private fun MarkdownImage(
                 Modifier.fillMaxWidth().height(34.dp)
                     .clickable { if (img.link != null) onLink(img.link) else { failed = false; retry += 1 } },
             )
-            else -> Box(modifier = Modifier.fillMaxWidth().height(90.dp).clip(RoundedCornerShape(10.dp)).background(mist))
+            else -> Box(
+                modifier = (if (compact) Modifier.size(40.dp) else Modifier.fillMaxWidth().height(90.dp))
+                    .clip(RoundedCornerShape(10.dp)).background(mist),
+            )
         }
     }
 }
@@ -924,15 +941,30 @@ private fun MarkdownTable(
     onOpen: (Img) -> Unit,
 ) {
     val colCount = header.size
+    // 列宽按去掉图片标记后的文字长度计算（图片 tokens 的 URL 不该撑宽列）；图片列给一个小基准
     val weights = (0 until colCount).map { c ->
-        val longest = (sequenceOf(header[c]) + rows.asSequence().mapNotNull { it.getOrNull(c) })
-            .maxOfOrNull { w -> w.sumOf { ch -> if (ch.code >= 0x2E80) 2.0 else 1.0 }.toInt() } ?: 1
+        val cells = sequenceOf(header[c]) + rows.asSequence().mapNotNull { it.getOrNull(c) }
+        val longest = cells.maxOfOrNull { cell ->
+            val text = cell.replace(imgTokenRe, "")
+            val w = text.sumOf { ch -> if (ch.code >= 0x2E80) 2.0 else 1.0 }.toInt()
+            if (text.trim() != cell.trim()) maxOf(w, 5) else w
+        } ?: 1
         kotlin.math.sqrt(maxOf(longest, 1).toDouble()).toFloat()
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val minCol = 55.dp
+        val maxMinCol = 120.dp
         val sumW = weights.sum()
-        val widths = weights.map { maxWidth * (it / sumW) }.map { it.coerceAtLeast(minCol) }
+        val widths = weights.mapIndexed { c, w ->
+            // 保底下限：按该列最长文字的自然宽度估算（上限 120dp，避免超长描述列撑爆整表）
+            val textW = (sequenceOf(header[c]) + rows.asSequence().mapNotNull { it.getOrNull(c) })
+                .maxOfOrNull { cell ->
+                    cell.replace(imgTokenRe, "").trim().sumOf { ch -> if (ch.code >= 0x2E80) 2.0 else 1.0 }.toInt()
+                } ?: 0
+            val natural = (7.0 * textW + 20.0).dp
+            val floor = natural.coerceAtMost(maxMinCol).coerceAtLeast(minCol)
+            (maxWidth * (w / sumW)).coerceAtLeast(floor)
+        }
         val total = widths.reduce { a, b -> a + b }
         Column(
             Modifier
