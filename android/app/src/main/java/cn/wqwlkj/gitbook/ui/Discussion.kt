@@ -423,11 +423,9 @@ fun ThreadScreen(
                 }
                 item {
                     val body = live.body ?: ""
-                    androidx.compose.foundation.text.selection.SelectionContainer {
-                        if (body.isNotBlank()) {
-                            // 原文/译文统一按 Markdown 渲染（翻译走行级结构保留）
-                            MarkdownBody(tbox.tr(body), onLink = withUserLinks(onPush, openWeb), repoFull = project.fullName)
-                        }
+                    if (body.isNotBlank()) {
+                        // 原文/译文统一按 Markdown 渲染（翻译走行级结构保留）；选中复制由 MarkdownBody 内部处理
+                        MarkdownBody(tbox.tr(body), onLink = withUserLinks(onPush, openWeb), repoFull = project.fullName)
                     }
                 }
                 if (linked.isNotEmpty()) {
@@ -529,11 +527,9 @@ fun ThreadScreen(
                                 modifier = Modifier.clickable { reply.htmlUrl?.let { openWeb(it) } },
                             )
                         }
-                        androidx.compose.foundation.text.selection.SelectionContainer {
-                            if (reply.text.isNotBlank()) {
-                                // 原文/译文统一按 Markdown 渲染（翻译走行级结构保留）
-                                MarkdownBody(commentTr ?: reply.text, onLink = withUserLinks(onPush, openWeb), repoFull = project.fullName)
-                            }
+                        if (reply.text.isNotBlank()) {
+                            // 原文/译文统一按 Markdown 渲染（翻译走行级结构保留）；选中复制由 MarkdownBody 内部处理
+                            MarkdownBody(commentTr ?: reply.text, onLink = withUserLinks(onPush, openWeb), repoFull = project.fullName)
                         }
                         HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
                     }

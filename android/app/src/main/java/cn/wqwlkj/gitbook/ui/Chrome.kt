@@ -482,7 +482,7 @@ class TranslationBox {
 }
 
 @Composable
-fun TranslateAction(box: TranslationBox, pieces: () -> List<String>) {
+fun TranslateAction(box: TranslationBox, auto: Boolean = true, pieces: () -> List<String>) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val data by cn.wqwlkj.gitbook.data.Library.shared.data.collectAsState()
@@ -530,8 +530,8 @@ fun TranslateAction(box: TranslationBox, pieces: () -> List<String>) {
             !cn.wqwlkj.gitbook.data.Translation.containsChinese(it)
     }
     val contentKey = autoTargets.hashCode()
-    androidx.compose.runtime.LaunchedEffect(contentKey, data.autoTranslate) {
-        if (data.autoTranslate && autoTargets.isNotEmpty() && !box.busy && !box.hasTranslation && !box.failed) {
+    androidx.compose.runtime.LaunchedEffect(contentKey, data.autoTranslate, auto) {
+        if (auto && data.autoTranslate && autoTargets.isNotEmpty() && !box.busy && !box.hasTranslation && !box.failed) {
             run(auto = true)
         }
     }

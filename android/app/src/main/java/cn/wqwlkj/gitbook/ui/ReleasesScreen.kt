@@ -284,10 +284,8 @@ fun ReleaseDetailScreen(
                         )
                     }
                     if (body.isNotEmpty()) item {
-                        androidx.compose.foundation.text.selection.SelectionContainer {
-                            // 发布说明走统一 Markdown 渲染器（标题/列表/表格/图片/@提及），译文同渲染
-                            MarkdownBody(tbox.tr(body), onLink = withUserLinks(onPush, openWeb), repoFull = project.fullName)
-                        }
+                        // 发布说明走统一 Markdown 渲染器（标题/列表/表格/图片/@提及），选中复制由 MarkdownBody 内部处理
+                        MarkdownBody(tbox.tr(body), onLink = withUserLinks(onPush, openWeb), repoFull = project.fullName)
                     }
                     item {
                         Text(

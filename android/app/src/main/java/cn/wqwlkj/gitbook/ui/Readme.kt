@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
@@ -28,6 +29,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,15 +40,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -108,8 +114,8 @@ private sealed interface Block {
     data object Rule : Block
 }
 
-/** Markdown 图片项：url 已解析为绝对地址；alt 兼作 SVG 徽章的胶囊文字。 */
-data class Img(val url: String, val alt: String)
+/** Markdown 图片项：url 已解析为绝对地址；alt 兼作 SVG 徽章的胶囊文字；link 非空表示图片被链接包裹（点击打开链接）。 */
+data class Img(val url: String, val alt: String, val link: String? = null)
 
 /** 相对路径 → 绝对地址；github.com/blob 直链转 raw；base 为空时只认绝对地址。 */
 private fun resolveImageUrl(raw0: String, base: String?): String? {
@@ -126,7 +132,11 @@ private fun resolveImageUrl(raw0: String, base: String?): String? {
 private val headingRe = Regex("^(#{1,6})\\s*(\\S.*)$")
 private val bulletRe = Regex("^([-*+]|\\d{1,3}\\.)\\s+")
 private val ruleRe = Regex("^(-{3,}|\\*{3,}|_{3,})$")
-private val imgLineRe = Regex("!\\[([^\\]]*)\\]\\(([^)\\s]+)\\)")
+/** 图片标记：链接图片 [![alt](src)](href) 或普通 ![alt](src)，一次匹配拿到 alt/src/link。 */
+private val imgTokenRe = Regex(
+    "\\[!\\[([^\\]]*)\\]\\(([^)\\s]+)\\)\\]\\(([^)\\s]+)\\)" +
+        "|!\\[([^\\]]*)\\]\\(([^)\\s]+)\\)",
+)
 /** 表格分隔行：只含 | - : 空格 且至少有一个 -。 */
 private val tableDelimiterRe = Regex("^\\|?[\\s:|-]+$")
 /** GFM 任务列表前缀：- [ ] / - [x] */
@@ -134,12 +144,74 @@ private val taskListRe = Regex("^\\[( |x|X)\\]\\s*")
 /** HTML 图片标签（议题正文常见，可跨多行）：提取 src。 */
 private val imgTagRe = Regex("<img\\b[^>]*?\\bsrc=[\"']([^\"']+)[\"'][^>]*>", RegexOption.IGNORE_CASE)
 
-/** <img src="..."> 标签统一转成独立行的 ![](src)，交给既有 Markdown 图片管线渲染。 */
+/** <img src="..."> 标签统一转成独立行的 ![alt](src)，交给既有 Markdown 图片管线渲染。 */
 private fun normalizeImageTags(raw: String): String =
     imgTagRe.replace(raw) { m ->
         val src = m.groupValues[1].trim()
-        if (src.isEmpty()) "" else "\n\n![]($src)\n\n"
+        val alt = htmlAttr(m.value, "alt").replace("]", " ")
+        if (src.isEmpty()) "" else "\n\n![$alt]($src)\n\n"
     }
+
+/** 取 HTML 标签中某个属性的值（双引号或单引号）。 */
+private fun htmlAttr(tag: String, name: String): String =
+    Regex("(?i)\\b$name\\s*=\\s*[\"']([^\"']*)[\"']").find(tag)?.groupValues?.get(1).orEmpty().trim()
+
+/**
+ * HTML <a> → Markdown：内嵌 <b>/<i>/<code>/<br> 收敛成行内标记；
+ * 内嵌图片时输出链接图片 [![alt](src)](href)，由图片渲染层支持「点击打开链接」。
+ * 无 href 或 javascript: 锚点只保留内部内容；空锚点（<a name>）直接丢弃。
+ */
+private fun htmlAnchorToMd(attrs: String, innerRaw: String): String {
+    val href = Regex("(?i)\\bhref\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))").find(attrs)?.let { m ->
+        m.groupValues.drop(1).firstOrNull { it.isNotEmpty() }.orEmpty()
+    }.orEmpty().trim()
+    val safeHref = href.takeIf { it.isNotEmpty() && !it.startsWith("javascript:", ignoreCase = true) }
+    val inner = innerRaw.trim()
+    if (inner.isEmpty()) return ""
+    if (inner.contains("<img", ignoreCase = true)) {
+        val imgs = imgTagRe.findAll(inner).map { m ->
+            val src = m.groupValues[1].trim()
+            val alt = htmlAttr(m.value, "alt").replace("]", " ")
+            when {
+                src.isEmpty() -> ""
+                safeHref != null -> "[![$alt]($src)]($safeHref)"
+                else -> "![$alt]($src)"
+            }
+        }.filter { it.isNotEmpty() }.toList()
+        // 独立成行：图片链接交给整行图片渲染（支持「点击图片打开链接」），行内并排的也各自成行
+        if (imgs.isNotEmpty()) return "\n\n" + imgs.joinToString("\n\n") + "\n\n"
+    }
+    val text = inner
+        .replace(Regex("(?i)<br\\s*/?>"), " ")
+        .replace(Regex("(?i)</?(b|strong)>"), "**")
+        .replace(Regex("(?i)</?(i|em)>"), "*")
+        .replace(Regex("(?i)</?code>"), "`")
+        .replace(htmlTagStrip, "")
+        .replace(Regex("\\s*\\n\\s*"), " ")
+        .trim()
+    if (text.isEmpty()) return ""
+    return if (safeHref != null) "[$text]($safeHref)" else text
+}
+
+/** 由 raw 图片基址推出仓库页面链接基址：raw.githubusercontent.com/o/r/branch/ → github.com/o/r/blob/branch/。 */
+private fun linkBaseOf(imageBase: String?): String? {
+    val base = imageBase ?: return null
+    if (!base.startsWith("https://raw.githubusercontent.com/")) return null
+    val parts = base.removePrefix("https://raw.githubusercontent.com/").split("/")
+    if (parts.size < 3) return null
+    return "https://github.com/${parts[0]}/${parts[1]}/blob/${parts[2]}/"
+}
+
+/** 相对链接按仓库页面基址补全；#锚点、带协议链接（http/mailto/gitbook-user 等）原样返回。 */
+private fun resolveLinkUrl(raw0: String, linkBase: String?): String {
+    val raw = raw0.trim()
+    if (raw.isEmpty()) return raw
+    if (raw.startsWith("#")) return raw
+    if (raw.startsWith("//")) return "https:$raw"
+    if (Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:").containsMatchIn(raw)) return raw
+    if (linkBase.isNullOrEmpty()) return raw
+    return runCatching { java.net.URL(java.net.URL(linkBase), raw.replace(" ", "%20")).toString() }.getOrDefault(raw)
+}
 
 /** 表格行拆列：按未被转义的 | 切分，\| 还原成 |。 */
 private fun tableCells(line: String): List<String> {
@@ -193,11 +265,11 @@ private fun prep(raw0: String): String {
     var s = raw0
     s = s.replace(Regex("(?i)<source[^>]*>"), "")
     s = s.replace(Regex("(?i)</?picture>"), "")
+    // <a> 先整体改写：支持内嵌加粗/换行/图片（语言切换链接、图片链接）；<a name> 空锚点丢弃
+    s = Regex("(?is)<a\\b([^>]*)>(.*?)</a>").replace(s) { m ->
+        htmlAnchorToMd(m.groupValues[1], m.groupValues[2])
+    }
     s = normalizeImageTags(s)
-    // 纯图片链接 <a href>![](x)</a> → ![](x)
-    s = s.replace(Regex("(?i)<a\\s[^>]*>\\s*(!\\[[^\\]]*\\]\\([^)\\s]*\\))\\s*</a>"), "$1")
-    // 其余 <a href="U">t</a> → [t](U)
-    s = s.replace(Regex("(?i)<a\\s[^>]*?href=[\"']([^\"']+)[\"'][^>]*>([^<\\n]*)</a>"), "[$2]($1)")
     s = s.replace(Regex("(?i)<br\\s*/?>"), "\n")
     s = s.replace(Regex("(?i)<hr\\s*/?>"), "\n\n---\n\n")
     s = s.replace(Regex("(?i)</?(b|strong)>"), "**")
@@ -240,26 +312,37 @@ private fun htmlTableToMd(inner: String): String {
     return sb.toString()
 }
 
+/** 整行图片解析：支持普通 ![](src) 与链接图片 [![alt](src)](href)；行内还有其它文字时返回 null。 */
+private fun parseImageLine(line: String, imageBase: String?, linkBase: String?): List<Img>? {
+    val t = line.trim()
+    if (t.isEmpty()) return null
+    val matches = imgTokenRe.findAll(t).toList()
+    if (matches.isEmpty()) return null
+    if (t.replace(imgTokenRe, " ").isNotBlank()) return null
+    val items = matches.mapNotNull { m ->
+        val g = m.groupValues
+        val linked = m.value.startsWith("[![")
+        val alt = if (linked) g[1] else g[4]
+        val src = if (linked) g[2] else g[5]
+        val link = if (linked) resolveLinkUrl(g[3], linkBase) else null
+        resolveImageUrl(src, imageBase)?.let { Img(it, alt, link) }
+    }
+    return items.ifEmpty { null }
+}
+
 /** 行级解析：HTML 预处理后，切成标题/段落/代码块/引用/列表/表格/分隔线。 */
 private fun parse(raw0: String, imageBase: String? = null): List<Block> {
+    val linkBase = linkBaseOf(imageBase)
     val raw = prep(raw0)
     val rawLines = raw.lines()
     val cleaned = raw
         .replace(Regex("<[^>\\n]+>"), "")
-        .replace(Regex("!\\[[^\\]]*\\]\\([^\\n)]*\\)"), "")
+        .replace(imgTokenRe, "")
     val blocks = mutableListOf<Block>()
-    // 整行都是图片的行（徽章行等）提前登记，行号与 cleaned 对齐
+    // 整行都是图片的行（徽章/头像链接行等）提前登记，行号与 cleaned 对齐
     val imageLines = mutableMapOf<Int, List<Img>>()
     raw.lines().forEachIndexed { idx, l ->
-        val t = l.trim()
-        if (t.isEmpty()) return@forEachIndexed
-        val matches = imgLineRe.findAll(t).toList()
-        if (matches.isNotEmpty() && t.replace(imgLineRe, " ").isBlank()) {
-            val items = matches.mapNotNull { m ->
-                resolveImageUrl(m.groupValues[2], imageBase)?.let { Img(it, m.groupValues[1]) }
-            }
-            if (items.isNotEmpty()) imageLines[idx] = items
-        }
+        parseImageLine(l, imageBase, linkBase)?.let { imageLines[idx] = it }
     }
     val lines = cleaned.lines()
     var i = 0
@@ -376,10 +459,14 @@ private fun parse(raw0: String, imageBase: String? = null): List<Block> {
 
 /**
  * 内联样式：粗体/斜体/行内代码/链接/删除线/@提及/#议题引用/裸链接/emoji 短代码。
+ * 链接走 LinkAnnotation（Text 原生链接，与 SelectionContainer 长按选中互不抢占），
+ * 点击由 MarkdownBody 通过 LocalUriHandler 统一回调；相对链接按仓库页面基址补全。
  * repoFull：#123 引用链接解析到对应仓库的 issues（null 时 #123 按普通文本处理）。
  */
-private fun annotate(text0: String, linkColor: Color, repoFull: String? = null): AnnotatedString = buildAnnotatedString {
+private fun annotate(text0: String, linkColor: Color, repoFull: String? = null, linkBase: String? = null): AnnotatedString = buildAnnotatedString {
     val text = emoji(text0)
+    val underline = TextLinkStyles(style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
+    val plain = TextLinkStyles(style = SpanStyle(color = linkColor))
     var last = 0
     for (m in inlineRe.findAll(text)) {
         append(text.substring(last, m.range.first))
@@ -390,148 +477,151 @@ private fun annotate(text0: String, linkColor: Color, repoFull: String? = null):
             g[4].isNotEmpty() -> withStyle(
                 SpanStyle(fontFamily = FontFamily.Monospace, background = Color(0x12000000)),
             ) { append(g[4]) }
-            g[5].isNotEmpty() -> {
-                pushStringAnnotation("URL", g[6])
-                withStyle(
-                    SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline),
-                ) { append(g[5]) }
-                pop()
+            g[5].isNotEmpty() -> withLink(LinkAnnotation.Url(resolveLinkUrl(g[6], linkBase), underline)) {
+                append(g[5])
             }
             g[7].isNotEmpty() -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(g[7]) }
             g[8].isNotEmpty() -> {
                 // @提及 用内部协议标记，点击进 App 内作者主页（见 withUserLinks）
-                pushStringAnnotation("URL", "gitbook-user://${g[8]}")
-                withStyle(SpanStyle(color = linkColor)) { append("@${g[8]}") }
-                pop()
+                withLink(LinkAnnotation.Url("gitbook-user://${g[8]}", plain)) { append("@${g[8]}") }
             }
             g[9].isNotEmpty() -> {
                 val refUrl = repoFull?.let { "https://github.com/$it/issues/${g[9]}" }
                 if (refUrl == null) append("#${g[9]}")
-                else {
-                    pushStringAnnotation("URL", refUrl)
-                    withStyle(SpanStyle(color = linkColor)) { append("#${g[9]}") }
-                    pop()
-                }
+                else withLink(LinkAnnotation.Url(refUrl, plain)) { append("#${g[9]}") }
             }
-            g[10].isNotEmpty() -> {
-                pushStringAnnotation("URL", g[10])
-                withStyle(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)) { append(g[10]) }
-                pop()
-            }
+            g[10].isNotEmpty() -> withLink(LinkAnnotation.Url(g[10], underline)) { append(g[10]) }
         }
         last = m.range.last + 1
     }
     if (last < text.length) append(text.substring(last))
 }
 
-/** Markdown 内链接的统一处理：@提及（gitbook-user:// 前缀）进 App 内作者主页，其余走浏览器。 */
+/** Markdown 内链接的统一处理：@提及（gitbook-user:// 前缀）进 App 内作者主页，同页锚点忽略，其余走浏览器。 */
 fun withUserLinks(onPush: (Route) -> Unit, openWeb: (String) -> Unit): (String) -> Unit = { url ->
-    if (url.startsWith("gitbook-user://")) {
-        onPush(Route.Author(Account(login = url.removePrefix("gitbook-user://")), null))
-    } else openWeb(url)
+    when {
+        url.startsWith("gitbook-user://") ->
+            onPush(Route.Author(Account(login = url.removePrefix("gitbook-user://")), null))
+        url.startsWith("#") -> Unit // 同页锚点暂不处理，避免拿无效地址去起浏览器
+        else -> openWeb(url)
+    }
 }
 
 /** 「阅读」模式的 Markdown 正文渲染。imageBase：仓库内相对路径图片的解析基准；repoFull：#数字 议题引用的解析上下文，兼作图片保存的项目名。 */
 @Composable
 fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = null, repoFull: String? = null) {
-    val blocks = remember(text) { parse(text, imageBase) }
+    val blocks = remember(text, imageBase) { parse(text, imageBase) }
+    val linkBase = remember(imageBase) { linkBaseOf(imageBase) }
     var viewing by remember { mutableStateOf<Img?>(null) }
     var tableZoom by remember { mutableStateOf<Block.Table?>(null) }
-    Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        blocks.forEach { block ->
-            when (block) {
-                is Block.Heading -> Text(
-                    annotate(block.text, pop, repoFull),
-                    fontSize = when (block.level) {
-                        1 -> 22.sp
-                        2 -> 19.sp
-                        3 -> 17.sp
-                        else -> 15.sp
-                    },
-                    fontWeight = if (block.level <= 2) FontWeight.Bold else FontWeight.SemiBold,
-                    lineHeight = (when (block.level) {
-                        1 -> 29
-                        2 -> 26
-                        else -> 22
-                    }).sp,
-                    modifier = Modifier.padding(top = if (block.level <= 2) 6.dp else 0.dp),
-                )
-                is Block.Paragraph -> LinkText(
-                    annotate(block.text, pop, repoFull),
-                    fontSize = 15.sp, lineHeight = 23.sp,
-                    onLink = onLink,
-                    textAlign = if (block.center) TextAlign.Center else null,
-                    modifier = if (block.center) Modifier.fillMaxWidth() else Modifier,
-                )
-                is Block.Code -> Text(
-                    block.lines.joinToString("\n"),
-                    fontSize = 12.5.sp,
-                    lineHeight = 18.sp,
-                    fontFamily = FontFamily.Monospace,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(mist)
-                        .padding(horizontal = 13.dp, vertical = 11.dp),
-                )
-                is Block.Quote -> Row {
-                    Box(
-                        Modifier
-                            .width(3.dp)
-                            .height(40.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(Color.Black.copy(alpha = 0.18f)),
-                    )
-                    LinkText(
-                        annotate(block.text, pop, repoFull),
-                        fontSize = 14.sp, lineHeight = 21.sp,
-                        color = secondaryText,
-                        onLink = onLink,
-                        modifier = Modifier.padding(start = 10.dp),
-                    )
-                }
-                is Block.ListItems -> Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    block.items.forEachIndexed { index, item ->
-                        Row {
-                            Text(
-                                if (block.ordered) "${index + 1}. " else "• ",
-                                fontSize = 15.sp,
-                                fontWeight = if (block.ordered) FontWeight.SemiBold else FontWeight.Medium,
-                                color = secondaryText,
+    val uriHandler = remember(onLink) {
+        object : UriHandler {
+            override fun openUri(uri: String) = onLink(uri)
+        }
+    }
+    // Text 内链接通过 LocalUriHandler 回调；外层 SelectionContainer 支持长按选中/全选/复制
+    CompositionLocalProvider(LocalUriHandler provides uriHandler) {
+        SelectionContainer {
+            Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                blocks.forEach { block ->
+                    when (block) {
+                        is Block.Heading -> Text(
+                            annotate(block.text, pop, repoFull, linkBase),
+                            fontSize = when (block.level) {
+                                1 -> 22.sp
+                                2 -> 19.sp
+                                3 -> 17.sp
+                                else -> 15.sp
+                            },
+                            fontWeight = if (block.level <= 2) FontWeight.Bold else FontWeight.SemiBold,
+                            lineHeight = (when (block.level) {
+                                1 -> 29
+                                2 -> 26
+                                else -> 22
+                            }).sp,
+                            modifier = Modifier.padding(top = if (block.level <= 2) 6.dp else 0.dp),
+                        )
+                        is Block.Paragraph -> LinkText(
+                            annotate(block.text, pop, repoFull, linkBase),
+                            fontSize = 15.sp, lineHeight = 23.sp,
+                            textAlign = if (block.center) TextAlign.Center else null,
+                            modifier = if (block.center) Modifier.fillMaxWidth() else Modifier,
+                        )
+                        is Block.Code -> Text(
+                            block.lines.joinToString("\n"),
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(mist)
+                                .padding(horizontal = 13.dp, vertical = 11.dp),
+                        )
+                        is Block.Quote -> Row {
+                            Box(
+                                Modifier
+                                    .width(3.dp)
+                                    .height(40.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(Color.Black.copy(alpha = 0.18f)),
                             )
                             LinkText(
-                                annotate(item, pop, repoFull),
-                                fontSize = 15.sp, lineHeight = 23.sp,
-                                onLink = onLink,
-                                modifier = Modifier.weight(1f),
+                                annotate(block.text, pop, repoFull, linkBase),
+                                fontSize = 14.sp, lineHeight = 21.sp,
+                                color = secondaryText,
+                                modifier = Modifier.padding(start = 10.dp),
                             )
                         }
-                    }
-                }
-                is Block.Table -> Box(Modifier.fillMaxWidth()) {
-                    MarkdownTable(block.header, block.rows, imageBase, repoFull, onLink) { viewing = it }
-                    // 右上角放大按钮：全屏查看表格
-                    Box(
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(3.dp)
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(mist)
-                            .clickable { tableZoom = block },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("⛶", fontSize = 14.sp, color = secondaryText)
-                    }
-                }
-                is Block.Images -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    block.items.chunked(3).forEach { chunk ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            chunk.forEach { img -> MarkdownImage(img, Modifier.weight(1f), onOpen = { viewing = img }) }
+                        is Block.ListItems -> Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            block.items.forEachIndexed { index, item ->
+                                Row {
+                                    Text(
+                                        if (block.ordered) "${index + 1}. " else "• ",
+                                        fontSize = 15.sp,
+                                        fontWeight = if (block.ordered) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = secondaryText,
+                                    )
+                                    LinkText(
+                                        annotate(item, pop, repoFull, linkBase),
+                                        fontSize = 15.sp, lineHeight = 23.sp,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
                         }
+                        is Block.Table -> Box(Modifier.fillMaxWidth()) {
+                            MarkdownTable(block.header, block.rows, imageBase, repoFull, linkBase, onLink) { viewing = it }
+                            // 右上角放大按钮：全屏查看表格
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(3.dp)
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(mist)
+                                    .clickable { tableZoom = block },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("⛶", fontSize = 14.sp, color = secondaryText)
+                            }
+                        }
+                        is Block.Images -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            block.items.chunked(3).forEach { chunk ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    chunk.forEach { img ->
+                                        MarkdownImage(
+                                            img, Modifier.weight(1f),
+                                            onOpen = { viewing = img },
+                                            onLink = onLink,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Block.Rule -> HorizontalDivider(color = Color.Black.copy(alpha = 0.1f))
                     }
                 }
-                Block.Rule -> HorizontalDivider(color = Color.Black.copy(alpha = 0.1f))
             }
         }
     }
@@ -562,7 +652,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                         .verticalScroll(rememberScrollState())
                         .padding(12.dp),
                 ) {
-                    MarkdownTable(t.header, t.rows, imageBase, repoFull, onLink) { viewing = it }
+                    MarkdownTable(t.header, t.rows, imageBase, repoFull, linkBase, onLink) { viewing = it }
                 }
             }
         }
@@ -675,38 +765,50 @@ private fun TableCell(
     cell: String,
     imageBase: String?,
     repoFull: String?,
+    linkBase: String?,
     onLink: (String) -> Unit,
     onOpen: (Img) -> Unit,
     color: Color = Color.Unspecified,
     fontWeight: FontWeight? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val imgs = imgLineRe.findAll(cell).toList()
-        val text = cell.replace(imgLineRe, "").trim()
+        // 单元格一般只有一个图片（可能被链接包裹）；逐个还原成 Img
+        val imgs = imgTokenRe.findAll(cell).mapNotNull { m ->
+            val g = m.groupValues
+            val linked = m.value.startsWith("[![")
+            val alt = if (linked) g[1] else g[4]
+            val src = if (linked) g[2] else g[5]
+            val link = if (linked) resolveLinkUrl(g[3], linkBase) else null
+            resolveImageUrl(src, imageBase)?.let { Img(it, alt, link) }
+        }.toList()
+        val text = cell.replace(imgTokenRe, "").trim()
         if (imgs.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                imgs.forEach { m ->
-                    val url = resolveImageUrl(m.groupValues[2], imageBase)
-                    if (url != null) {
-                        val img = Img(url, m.groupValues[1])
-                        MarkdownImage(img, Modifier.weight(imgs.size.toFloat()), onOpen = { onOpen(img) })
-                    }
+                imgs.forEach { img ->
+                    MarkdownImage(
+                        img, Modifier.weight(imgs.size.toFloat()),
+                        onOpen = { onOpen(img) }, onLink = onLink,
+                    )
                 }
             }
         }
         if (text.isNotEmpty()) LinkText(
-            annotate(text, pop, repoFull),
+            annotate(text, pop, repoFull, linkBase),
             fontSize = 13.sp, lineHeight = 18.sp,
-            onLink = onLink,
             color = color,
             fontWeight = fontWeight,
         )
     }
 }
 
-/** README 正文图片：位图直接显示（Fit 限高），SVG 徽章等解不了的显示为 alt 文字胶囊；点击全屏预览。 */
+/** README 正文图片：位图直接显示（Fit 限高），SVG 徽章等解不了的显示为 alt 文字胶囊；点击全屏预览（被链接包裹时点开链接）。 */
 @Composable
-private fun MarkdownImage(img: Img, modifier: Modifier = Modifier, onOpen: () -> Unit = {}) {
+private fun MarkdownImage(
+    img: Img,
+    modifier: Modifier = Modifier,
+    onOpen: () -> Unit = {},
+    onLink: (String) -> Unit = {},
+) {
     var bitmap by remember(img.url) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var failed by remember(img.url) { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(img.url) {
@@ -714,9 +816,10 @@ private fun MarkdownImage(img: Img, modifier: Modifier = Modifier, onOpen: () ->
         if (bitmap == null) failed = true
     }
     val loaded = bitmap
+    val open: () -> Unit = { img.link?.let(onLink) ?: onOpen() }
     when {
         loaded != null -> Box(
-            modifier.height(170.dp).clickable { onOpen() },
+            modifier.height(170.dp).clickable { open() },
             contentAlignment = Alignment.Center,
         ) {
             androidx.compose.foundation.Image(
@@ -730,6 +833,7 @@ private fun MarkdownImage(img: Img, modifier: Modifier = Modifier, onOpen: () ->
             modifier
                 .clip(RoundedCornerShape(9.dp))
                 .background(mist)
+                .clickable(enabled = img.link != null) { open() }
                 .padding(horizontal = 12.dp, vertical = 7.dp),
         ) {
             Text(img.alt, fontSize = 12.sp, color = secondaryText, maxLines = 1)
@@ -739,19 +843,17 @@ private fun MarkdownImage(img: Img, modifier: Modifier = Modifier, onOpen: () ->
     }
 }
 
-/** 带链接点击的文本：点击命中 URL 注解时回调（走统一的浏览器选择逻辑）。 */
+/** Markdown 正文文本：链接由 LinkAnnotation + LocalUriHandler 处理，本组件只负责样式与排版。 */
 @Composable
 private fun LinkText(
     text: AnnotatedString,
     fontSize: androidx.compose.ui.unit.TextUnit,
     lineHeight: androidx.compose.ui.unit.TextUnit,
-    onLink: (String) -> Unit,
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,
     fontWeight: FontWeight? = null,
     textAlign: TextAlign? = null,
 ) {
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     Text(
         text,
         fontSize = fontSize,
@@ -759,16 +861,7 @@ private fun LinkText(
         color = color,
         fontWeight = fontWeight,
         textAlign = textAlign,
-        onTextLayout = { layout = it },
-        modifier = modifier.pointerInput(text) {
-            detectTapGestures { pos ->
-                layout?.let { l ->
-                    val offset = l.getOffsetForPosition(pos)
-                    l.layoutInput.text.getStringAnnotations("URL", offset, offset)
-                        .firstOrNull()?.item?.let(onLink)
-                }
-            }
-        },
+        modifier = modifier,
     )
 }
 
@@ -783,6 +876,7 @@ private fun MarkdownTable(
     rows: List<List<String>>,
     imageBase: String?,
     repoFull: String?,
+    linkBase: String?,
     onLink: (String) -> Unit,
     onOpen: (Img) -> Unit,
 ) {
@@ -809,7 +903,7 @@ private fun MarkdownTable(
                 header.forEachIndexed { c, cell ->
                     Box(Modifier.width(widths[c]).padding(horizontal = 10.dp, vertical = 8.dp)) {
                         TableCell(
-                            cell, imageBase, repoFull, onLink, onOpen = onOpen,
+                            cell, imageBase, repoFull, linkBase, onLink, onOpen = onOpen,
                             color = secondaryText, fontWeight = FontWeight.SemiBold,
                         )
                     }
@@ -820,7 +914,7 @@ private fun MarkdownTable(
                 Row(Modifier.width(total)) {
                     (0 until colCount).forEach { c ->
                         Box(Modifier.width(widths[c]).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                            TableCell(row.getOrElse(c) { "" }, imageBase, repoFull, onLink, onOpen = onOpen)
+                            TableCell(row.getOrElse(c) { "" }, imageBase, repoFull, linkBase, onLink, onOpen = onOpen)
                         }
                     }
                 }

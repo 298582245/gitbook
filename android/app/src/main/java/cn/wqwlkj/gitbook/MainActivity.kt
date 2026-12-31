@@ -139,6 +139,13 @@ class MainActivity : ComponentActivity() {
         }
         deliverOAuthCallback(intent)
         deliverNotification(intent)
+        if (intent?.getBooleanExtra("debug_notify", false) == true) {
+            cn.wqwlkj.gitbook.data.WatchNotify.post(
+                this, key = "debug:test1",
+                title = "测试通知", text = "这是一条测试关注通知",
+                repoFull = "298582245/gitbook", number = 0,
+            )
+        }
         setContent {
             GitBookTheme {
                 Shell()

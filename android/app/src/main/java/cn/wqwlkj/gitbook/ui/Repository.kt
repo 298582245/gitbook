@@ -372,7 +372,8 @@ private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?
             }
             Spacer(Modifier.weight(1f))
             if (image == null && content.isNotEmpty()) {
-                TranslateAction(tbox) { listOf(content) }
+                // 源码里打开的文件不自动翻译（代码/文本/README 原文皆如此），需要时手动点「译」
+                TranslateAction(tbox, auto = false) { listOf(content) }
             }
             if (image == null && content.isNotEmpty()) {
                 // 文本一键全选复制
@@ -440,11 +441,33 @@ private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?
                 content.isNotEmpty() && markdown && !source -> Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(17.dp),
                 ) {
+                    val mdBranch = branch ?: project.defaultBranch ?: "HEAD"
+                    val rawBase = "https://raw.githubusercontent.com/${project.fullName}/$mdBranch/"
+                    val pageBase = "https://github.com/${project.fullName}/blob/$mdBranch/"
+                    val openMdLink: (String) -> Unit = { url ->
+                        val pathUrl = url.substringBefore('#')
+                        if (!url.startsWith("#") && pathUrl.startsWith(pageBase) &&
+                            pathUrl.endsWith(".md", ignoreCase = true)
+                        ) {
+                            // 仓库内相对 .md 链接（如语言切换 README.en.md、docs/guide.md#锚点）在 App 内打开
+                            val path = pathUrl.removePrefix(pageBase)
+                            if (path.isNotBlank()) {
+                                onPush(
+                                    Route.RepoFile(
+                                        project,
+                                        RepoFile(name = path.substringAfterLast('/'), path = path, type = "file", size = 0),
+                                        mdBranch,
+                                    ),
+                                )
+                            }
+                        } else if (!url.startsWith("#")) {
+                            withUserLinks(onPush, openWeb)(url)
+                        }
+                    }
                     MarkdownBody(
                         tbox.tr(content),
-                        onLink = withUserLinks(onPush, openWeb),
-                        imageBase = "https://raw.githubusercontent.com/${project.fullName}/" +
-                            (branch ?: project.defaultBranch ?: "HEAD") + "/",
+                        onLink = openMdLink,
+                        imageBase = rawBase,
                         repoFull = project.fullName,
                     )
                 }

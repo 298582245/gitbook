@@ -21,7 +21,9 @@ import java.util.concurrent.TimeUnit
 
 /** 通知渠道与发通知。 */
 object WatchNotify {
-    const val CHANNEL = "watch"
+    // MIUI 会把 IMPORTANCE_DEFAULT 及以下的关注通知归进「不重要通知」折叠（日志：notification blocked by assistant request），
+    // 通知栏看不到、但 NotifyLog 有记录。改用 HIGH 新渠道（渠道重要性创建后不可改），旧渠道顺手删掉
+    const val CHANNEL = "watch_high"
     const val STATUS_CHANNEL = "watch_status2"
     const val STATUS_ID = 0x67620001
 
@@ -33,10 +35,14 @@ object WatchNotify {
         if (manager?.getNotificationChannel(CHANNEL) == null) {
             val channel = android.app.NotificationChannel(
                 CHANNEL, "关注通知",
-                android.app.NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply { description = "关注的仓库与议题有新动态时提醒" }
+                android.app.NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = "关注的仓库与议题有新动态时提醒"
+                enableVibration(true)
+            }
             manager?.createNotificationChannel(channel)
         }
+        runCatching { manager?.deleteNotificationChannel("watch") }
     }
 
     /** 撤掉常驻状态通知（关闭开关/没有关注目标时）。 */
@@ -121,6 +127,7 @@ object WatchNotify {
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pending)
             .build()
