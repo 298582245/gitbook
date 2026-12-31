@@ -177,11 +177,18 @@ fun UpdateDialog() {
                                 DownloadCenter.bytesText(t.speed) + "/s",
                             fontSize = 13.sp, color = secondaryText,
                         )
+                        DownloadCenter.State.PAUSED -> Text(
+                            "已暂停 · 已下载 ${DownloadCenter.bytesText(t.downloaded)}",
+                            fontSize = 13.sp, color = secondaryText,
+                        )
                         DownloadCenter.State.DONE -> Text(
                             "下载完成：${t.title}", fontSize = 13.sp, color = pop,
                         )
                         DownloadCenter.State.FAILED -> Text(
                             "下载失败：${t.error}", fontSize = 13.sp, color = pop,
+                        )
+                        DownloadCenter.State.UNPACKING -> Text(
+                            t.info ?: "处理中…", fontSize = 13.sp, color = secondaryText,
                         )
                     }
                 }
@@ -208,6 +215,9 @@ fun UpdateDialog() {
                     onClick = { AppUpdate.visible = false },
                     enabled = !force,
                 ) { Text("后台下载") }
+                task?.state == DownloadCenter.State.PAUSED -> TextButton(
+                    onClick = { task?.let { DownloadCenter.retry(it) } },
+                ) { Text("继续下载", color = pop) }
                 release != null -> TextButton(
                     onClick = {
                         val asset = release?.let { Updater.apkAsset(it) }

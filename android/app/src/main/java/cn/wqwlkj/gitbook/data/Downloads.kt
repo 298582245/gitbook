@@ -6,9 +6,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import java.io.File
-import java.io.OutputStream
-import java.net.HttpURLConnection
-import java.net.URL
+import java.io.InputStream
 
 /** 保存文件到系统下载目录（MediaStore.Downloads，API 29+；低版本写应用外部目录）。 */
 object Downloads {
@@ -49,40 +47,58 @@ object Downloads {
     }.getOrNull()
 
     /**
-     * 流式下载到系统下载目录（不整包驻留内存，支持大文件），onProgress(read, total, speed)。
-     * total 为 -1 表示服务端未给 Content-Length。失败返回 false。
+     * 把输入流写入系统下载目录 Downloads/GitBook/<subdir>/<name>（同名已存在则覆盖）。
+     * 下载完成后从临时文件落盘、解压 ZIP 时逐条写入都走这里。
      */
-    fun stream(
-        request: Http.Request,
-        subdir: String,
-        name: String,
-        mime: String,
-        onProgress: (Long, Long, Long) -> Unit,
-    ): Boolean = runCatching {
+    fun writeEntry(subdir: String, name: String, mime: String, input: InputStream): Boolean = runCatching {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = App.context.contentResolver
-            val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-                put(MediaStore.MediaColumns.MIME_TYPE, mime)
-                put(MediaStore.MediaColumns.RELATIVE_PATH, "$DIRECTORY/$subdir")
-            }
-            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return false
+            val uri = fileUri(subdir, name) ?: run {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                    put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, "$DIRECTORY/$subdir")
+                }
+                resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            } ?: return false
             var ok = false
             try {
-                resolver.openOutputStream(uri)?.use { out -> ok = pump(request, out, onProgress) }
-                if (!ok) resolver.delete(uri, null, null)
-            } catch (error: Throwable) {
-                runCatching { resolver.delete(uri, null, null) }
-                throw error
+                resolver.openOutputStream(uri, "wt")?.use { out ->
+                    input.copyTo(out, 64 * 1024)
+                    out.flush()
+                    ok = true
+                }
+                if (!ok) runCatching { resolver.delete(uri, null, null) }
+            } catch (e: Throwable) {
+                if (!ok) runCatching { resolver.delete(uri, null, null) }
+                throw e
             }
             ok
         } else {
-            val target = unique(File(legacyDir(subdir), name))
-            val ok = target.outputStream().use { out -> pump(request, out, onProgress) }
-            if (ok) MediaScannerConnection.scanFile(App.context, arrayOf(target.absolutePath), arrayOf(mime), null)
-            ok
+            val target = File(legacyDir(subdir), name)
+            target.outputStream().use { out ->
+                input.copyTo(out, 64 * 1024)
+                out.flush()
+            }
+            MediaScannerConnection.scanFile(App.context, arrayOf(target.absolutePath), arrayOf(mime), null)
+            true
         }
     }.getOrDefault(false)
+
+    /** 从临时文件落盘（大文件流式拷贝，不整包驻留内存）。 */
+    fun saveFromStream(subdir: String, name: String, mime: String, input: InputStream): Boolean =
+        writeEntry(subdir, name, mime, input)
+
+    /** 打开已下载的文件（按项目子目录 + 文件名），用于解压 ZIP 等。 */
+    fun openStream(subdir: String, name: String): InputStream? = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val uri = fileUri(subdir, name) ?: return null
+            App.context.contentResolver.openInputStream(uri)
+        } else {
+            val file = File(legacyDir(subdir), name)
+            if (!file.exists()) null else file.inputStream()
+        }
+    }.getOrNull()
 
     private val DIRECTORY = Environment.DIRECTORY_DOWNLOADS + "/GitBook"
 
@@ -109,7 +125,7 @@ object Downloads {
     }
 
     /** 在 MediaStore 下载库中按「相对路径 + 显示名」找已下载文件的 URI。 */
-    private fun fileUri(subdir: String, name: String): android.net.Uri? {
+    fun fileUri(subdir: String, name: String): android.net.Uri? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         val resolver = App.context.contentResolver
         val rel = "$DIRECTORY/".let { if (subdir.isBlank()) it else "$it$subdir/" }
@@ -157,49 +173,7 @@ object Downloads {
         return dir
     }
 
-    /** 把响应体拷进输出流，边读边回报进度（节流到约 400ms 一次）。HTTP 非 2xx 抛错。 */
-    private fun pump(request: Http.Request, out: OutputStream, onProgress: (Long, Long, Long) -> Unit): Boolean {
-        val connection = (URL(request.url).openConnection() as HttpURLConnection).apply {
-            requestMethod = request.method
-            instanceFollowRedirects = true
-            connectTimeout = 16_000
-            readTimeout = 60_000
-            for ((key, value) in request.headers) setRequestProperty(key, value)
-        }
-        try {
-            val code = connection.responseCode
-            if (code !in 200..299) throw ServiceError("下载失败（$code）。")
-            val total = connection.contentLengthLong.takeIf { it > 0 } ?: -1L
-            var read = 0L
-            var lastEmit = System.currentTimeMillis()
-            var lastBytes = 0L
-            var lastTime = lastEmit
-            val buffer = ByteArray(64 * 1024)
-            connection.inputStream.use { input ->
-                while (true) {
-                    val n = input.read(buffer)
-                    if (n <= 0) break
-                    out.write(buffer, 0, n)
-                    read += n
-                    val now = System.currentTimeMillis()
-                    if (now - lastEmit >= 400) {
-                        val dt = now - lastTime
-                        if (dt > 0) onProgress(read, total, (read - lastBytes) * 1000 / dt)
-                        lastBytes = read
-                        lastTime = now
-                        lastEmit = now
-                    }
-                }
-            }
-            out.flush()
-            onProgress(read, if (total < 0) read else total, 0)
-            return true
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    /** 同名文件自动追加序号（下载目录不允许同名覆盖插入）。 */
+    /** 同名文件自动追加序号。 */
     private fun unique(file: File): File {
         if (!file.exists()) return file
         val base = file.nameWithoutExtension

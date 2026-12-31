@@ -38,6 +38,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.wqwlkj.gitbook.data.DownloadCenter
 
+/** 下载卡片右上角的小文字操作按钮。 */
+@Composable
+private fun RowAction(label: String, onClick: () -> Unit) {
+    Text(
+        label,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = pop,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    )
+}
+
 /** 下载中心：下载过的文件与整仓 ZIP，含进行中的进度条与速度；历史保存到本机。 */
 @Composable
 fun DownloadsScreen(onBack: () -> Unit) {
@@ -76,28 +91,65 @@ fun DownloadsScreen(onBack: () -> Unit) {
             ) {
                 items(tasks.size, key = { tasks[it].key }) { index ->
                     val task = tasks[index]
+                    fun openTask() {
+                        if (!cn.wqwlkj.gitbook.data.Downloads.openFile(context, task.repo, task.title)) {
+                            android.widget.Toast.makeText(
+                                context, "没有找到可用的文件管理器", android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }
                     Column(
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
                             .background(paper)
-                            .clickable(enabled = task.state != DownloadCenter.State.RUNNING) {
+                            .clickable(
+                                enabled = task.state == DownloadCenter.State.PAUSED ||
+                                    task.state == DownloadCenter.State.FAILED ||
+                                    task.state == DownloadCenter.State.DONE,
+                            ) {
                                 when (task.state) {
+                                    DownloadCenter.State.PAUSED,
                                     DownloadCenter.State.FAILED -> DownloadCenter.retry(task)
-                                    DownloadCenter.State.DONE -> {
-                                        if (!cn.wqwlkj.gitbook.data.Downloads.openFile(context, task.repo, task.title)) {
-                                            android.widget.Toast.makeText(
-                                                context, "没有找到可用的文件管理器", android.widget.Toast.LENGTH_SHORT,
-                                            ).show()
-                                        }
-                                    }
+                                    DownloadCenter.State.DONE -> openTask()
                                     else -> {}
                                 }
                             }
                             .padding(horizontal = 16.dp, vertical = 13.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(task.title, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                task.title, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                                maxLines = 1, modifier = Modifier.weight(1f),
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                when (task.state) {
+                                    DownloadCenter.State.RUNNING -> {
+                                        RowAction("暂停") { DownloadCenter.pause(task) }
+                                        RowAction("取消") { DownloadCenter.cancel(task) }
+                                    }
+                                    DownloadCenter.State.PAUSED -> {
+                                        RowAction("继续") { DownloadCenter.retry(task) }
+                                        RowAction("取消") { DownloadCenter.cancel(task) }
+                                    }
+                                    DownloadCenter.State.FAILED -> {
+                                        RowAction("重试") { DownloadCenter.retry(task) }
+                                        RowAction("删除") { DownloadCenter.cancel(task) }
+                                    }
+                                    DownloadCenter.State.DONE -> {
+                                        if (task.kind == "ZIP" && !task.unpacked) {
+                                            RowAction("解压") { DownloadCenter.unzip(task) }
+                                        }
+                                        RowAction("打开") { openTask() }
+                                    }
+                                    DownloadCenter.State.UNPACKING -> {}
+                                }
+                            }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("${task.repo} · ${task.kind}", fontSize = 12.sp, color = secondaryText)
                             Spacer(Modifier.weight(1f))
@@ -117,6 +169,14 @@ fun DownloadsScreen(onBack: () -> Unit) {
                                         fontSize = 12.sp, color = secondaryText,
                                     )
                                 }
+                                DownloadCenter.State.PAUSED -> Text(
+                                    if (task.total > 0) {
+                                        "已暂停 · ${DownloadCenter.bytesText(task.downloaded)} / ${DownloadCenter.bytesText(task.total)}"
+                                    } else {
+                                        "已暂停 · ${DownloadCenter.bytesText(task.downloaded)}"
+                                    },
+                                    fontSize = 12.sp, color = secondaryText,
+                                )
                                 DownloadCenter.State.DONE -> Text(
                                     "已完成 · ${DownloadCenter.bytesText(task.downloaded)}",
                                     fontSize = 12.sp, color = Color(0xFF34C759),
@@ -124,23 +184,31 @@ fun DownloadsScreen(onBack: () -> Unit) {
                                 DownloadCenter.State.FAILED -> Text(
                                     task.error ?: "下载失败", fontSize = 12.sp, color = pop, maxLines = 2,
                                 )
+                                DownloadCenter.State.UNPACKING -> Text(
+                                    task.info ?: "解压中…", fontSize = 12.sp, color = secondaryText,
+                                )
                             }
                         }
-                        if (task.state == DownloadCenter.State.RUNNING && task.total > 0) {
+                        if ((task.state == DownloadCenter.State.RUNNING || task.state == DownloadCenter.State.PAUSED) && task.total > 0) {
                             LinearProgressIndicator(
                                 progress = {
                                     (task.downloaded.toFloat() / task.total).coerceIn(0f, 1f)
                                 },
                                 modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
-                                color = pop,
+                                color = if (task.state == DownloadCenter.State.PAUSED) secondaryText else pop,
                                 trackColor = Color.Black.copy(alpha = 0.08f),
                             )
-                        } else if (task.state == DownloadCenter.State.RUNNING) {
+                        } else if (task.state == DownloadCenter.State.RUNNING || task.state == DownloadCenter.State.UNPACKING) {
                             LinearProgressIndicator(
                                 modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
                                 color = pop,
                                 trackColor = Color.Black.copy(alpha = 0.08f),
                             )
+                        }
+                        task.info?.takeIf {
+                            it.isNotBlank() && (task.state == DownloadCenter.State.UNPACKING || task.state == DownloadCenter.State.DONE)
+                        }?.let {
+                            Text(it, fontSize = 12.sp, color = secondaryText)
                         }
                     }
                 }

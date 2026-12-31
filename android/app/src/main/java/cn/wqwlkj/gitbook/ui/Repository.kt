@@ -396,6 +396,7 @@ private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?
                         running && current != null && current.total > 0 ->
                             "${(current.downloaded * 100 / current.total).coerceIn(0, 100)}%"
                         running -> "下载中…"
+                        current?.state == cn.wqwlkj.gitbook.data.DownloadCenter.State.PAUSED -> "继续下载"
                         current?.state == cn.wqwlkj.gitbook.data.DownloadCenter.State.DONE -> "已保存 ✓"
                         current?.state == cn.wqwlkj.gitbook.data.DownloadCenter.State.FAILED -> "重试"
                         else -> "下载"
