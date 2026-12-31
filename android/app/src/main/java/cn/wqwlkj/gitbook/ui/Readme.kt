@@ -342,7 +342,10 @@ private fun prep(raw0: String): String {
         htmlAnchorToMd(m.groupValues[1], m.groupValues[2], isTableLineAt(s, m.range.first))
     }
     s = normalizeImageTags(s)
-    s = s.replace(Regex("(?i)<br\\s*/?>"), "\n")
+    // 表格行内的 <br> 不能换行（会把表格行拆断），改成空格留在同一单元格里
+    s = Regex("(?i)<br\\s*/?>").replace(s) { m ->
+        if (isTableLineAt(s, m.range.first)) " " else "\n"
+    }
     s = s.replace(Regex("(?i)<hr\\s*/?>"), "\n\n---\n\n")
     s = s.replace(Regex("(?i)</?(b|strong)>"), "**")
     s = s.replace(Regex("(?i)</?(i|em)>"), "*")
