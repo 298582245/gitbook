@@ -599,7 +599,7 @@ fun ThreadScreen(
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.clickable { onPush(Route.Author(u, project)) },
+                                modifier = Modifier.clickable { onPush(Route.Author(u)) },
                             ) {
                                 Box(
                                     Modifier.size(26.dp).clip(CircleShape).background(mist),
@@ -690,7 +690,7 @@ fun ThreadScreen(
                                     .clip(CircleShape)
                                     .background(mist)
                                     .clickable(enabled = reply.user != null) {
-                                        reply.user?.let { onPush(Route.Author(it, project)) }
+                                        reply.user?.let { onPush(Route.Author(it)) }
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -701,7 +701,7 @@ fun ThreadScreen(
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.clickable(enabled = reply.user != null) {
-                                    reply.user?.let { onPush(Route.Author(it, project)) }
+                                    reply.user?.let { onPush(Route.Author(it)) }
                                 },
                             )
                             Text(

@@ -330,7 +330,6 @@ private fun Shell() {
                     )
                     is Route.Author -> AuthorScreen(
                         author = route.author,
-                        hint = route.project,
                         onBack = onBack,
                         onPush = onPush,
                         onTodo = { todo(it) },

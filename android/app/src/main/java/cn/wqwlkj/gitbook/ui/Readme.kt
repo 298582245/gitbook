@@ -577,7 +577,7 @@ private fun annotate(text0: String, linkColor: Color, repoFull: String? = null, 
 fun withUserLinks(onPush: (Route) -> Unit, openWeb: (String) -> Unit): (String) -> Unit = { url ->
     when {
         url.startsWith("gitbook-user://") ->
-            onPush(Route.Author(Account(login = url.removePrefix("gitbook-user://")), null))
+            onPush(Route.Author(Account(login = url.removePrefix("gitbook-user://"))))
         url.startsWith("#") -> Unit // 同页锚点暂不处理，避免拿无效地址去起浏览器
         else -> openWeb(url)
     }

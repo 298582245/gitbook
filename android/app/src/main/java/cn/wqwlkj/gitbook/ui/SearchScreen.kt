@@ -578,7 +578,7 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onPush(Route.Author(user, null)) }
+                                .clickable { onPush(Route.Author(user)) }
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                         ) {
                             AccountBadge(user, 40.dp)

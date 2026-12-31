@@ -233,9 +233,7 @@ private fun AuthorStrip(data: cn.wqwlkj.gitbook.data.LibraryData, onPush: (Route
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                     modifier = Modifier.width(60.dp).clickable {
-                        onPush(Route.Author(author, data.records.values.firstOrNull {
-                            it.author.lowercase() == author.id
-                        }))
+                        onPush(Route.Author(author))
                     },
                 ) {
                     Box(

@@ -232,10 +232,10 @@ fun BackButton(onBack: () -> Unit) {
     }
 }
 
-/** 关注按钮，对应 Profile.swift 的 FollowButton。 */
+/** 关注按钮，对应 Profile.swift 的 FollowButton：按作者 login 关注，所有入口行为一致。 */
 @Composable
-fun FollowChip(project: cn.wqwlkj.gitbook.data.Project, data: cn.wqwlkj.gitbook.data.LibraryData, onTodo: (String) -> Unit) {
-    if (data.followsOnGitHub(project.author)) {
+fun FollowChip(author: String, data: cn.wqwlkj.gitbook.data.LibraryData, onTodo: (String) -> Unit) {
+    if (data.followsOnGitHub(author)) {
         Text(
             "GitHub 已关注", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = secondaryText,
             modifier = Modifier
@@ -245,7 +245,7 @@ fun FollowChip(project: cn.wqwlkj.gitbook.data.Project, data: cn.wqwlkj.gitbook.
                 .padding(horizontal = 10.dp, vertical = 10.dp),
         )
     } else {
-        val active = data.follows(project)
+        val active = data.followed.contains(author.lowercase())
         Text(
             when {
                 active -> "本机已关注"
@@ -256,7 +256,7 @@ fun FollowChip(project: cn.wqwlkj.gitbook.data.Project, data: cn.wqwlkj.gitbook.
             color = if (active) secondaryText else pop,
             modifier = Modifier
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                .clickable { cn.wqwlkj.gitbook.data.Library.shared.follow(project) }
+                .clickable { cn.wqwlkj.gitbook.data.Library.shared.follow(author) }
                 .padding(horizontal = 12.dp)
                 .padding(vertical = 10.dp),
         )

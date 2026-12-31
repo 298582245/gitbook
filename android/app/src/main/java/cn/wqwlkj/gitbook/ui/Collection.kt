@@ -153,10 +153,10 @@ fun FollowingScreen(onBack: () -> Unit, onPush: (Route) -> Unit, onTodo: (String
                                 Library.shared.edit { it.copy(followed = it.followed - account.id) }
                             },
                         ) {
-                            AuthorRow(account) { onPush(Route.Author(account, null)) }
+                            AuthorRow(account) { onPush(Route.Author(account)) }
                         }
                     } else {
-                        AuthorRow(account) { onPush(Route.Author(account, null)) }
+                        AuthorRow(account) { onPush(Route.Author(account)) }
                     }
                     if (index < authors.lastIndex) {
                         HorizontalDivider(
@@ -186,9 +186,9 @@ private fun AuthorRow(account: Account, onClick: () -> Unit) {
     }
 }
 
-/** 作者主页，对应 AuthorPage：作者信息 + 其公开项目瀑布流（GitHub 搜索翻页）。 */
+/** 作者主页，对应 AuthorPage：作者信息 + 关注按钮 + 其公开项目瀑布流（GitHub 搜索翻页）。所有入口共用。 */
 @Composable
-fun AuthorScreen(author: Account, hint: Project?, onBack: () -> Unit, onPush: (Route) -> Unit, onTodo: (String) -> Unit) {
+fun AuthorScreen(author: Account, onBack: () -> Unit, onPush: (Route) -> Unit, onTodo: (String) -> Unit) {
     val data by Library.shared.data.collectAsState()
     val scope = rememberCoroutineScope()
     // 从 @提及 等入口只有 login 没有头像直链，进来后拉一次用户信息补全
@@ -228,7 +228,7 @@ fun AuthorScreen(author: Account, hint: Project?, onBack: () -> Unit, onPush: (R
 
     LaunchedEffect(author.id) { loadNext() }
 
-    val items = (if (hint != null) listOf(hint) else emptyList()) + results
+    val items = results
     val currentLoading by rememberUpdatedState(loading)
     val currentError by rememberUpdatedState(error)
     val currentCount by rememberUpdatedState(items.size)
@@ -250,9 +250,7 @@ fun AuthorScreen(author: Account, hint: Project?, onBack: () -> Unit, onPush: (R
                 AccountBadge(who, 54.dp)
                 Text(who.login, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Spacer(Modifier.weight(1f))
-                hint?.let {
-                    FollowChip(it, data, onTodo)
-                }
+                FollowChip(who.login, data, onTodo)
             }
         }
         LazyColumn(

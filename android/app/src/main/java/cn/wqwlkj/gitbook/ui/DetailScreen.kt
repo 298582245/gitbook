@@ -197,7 +197,7 @@ fun DetailScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.clickable {
-                    onPush(Route.Author(repo.owner ?: Account(login = repo.author), repo))
+                    onPush(Route.Author(repo.owner ?: Account(login = repo.author)))
                 },
             ) {
                 Avatar(repo, 30.dp)

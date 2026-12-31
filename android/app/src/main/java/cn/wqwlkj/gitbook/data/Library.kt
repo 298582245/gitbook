@@ -170,12 +170,13 @@ class Library private constructor() {
         }
     }
 
-    fun follow(p: Project) = edit { d ->
-        val key = p.author.lowercase()
-        d.updated(p).let { u ->
-            u.copy(followed = if (u.followed.contains(key)) u.followed.filter { it != key } else listOf(key) + u.followed)
-        }
+    fun follow(login: String, project: Project? = null) = edit { d ->
+        val key = login.lowercase()
+        val base = if (project != null) d.updated(project) else d
+        base.copy(followed = if (base.followed.contains(key)) base.followed.filter { it != key } else listOf(key) + base.followed)
     }
+
+    fun follow(p: Project) = follow(p.author, p)
 
     companion object {
         val shared by lazy { Library() }

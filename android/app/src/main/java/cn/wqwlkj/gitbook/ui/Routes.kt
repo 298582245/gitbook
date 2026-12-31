@@ -6,7 +6,7 @@ import cn.wqwlkj.gitbook.data.Project
 /** 导航路由，对应 iOS 的 Screen / Creator / RepositoryScreen / ThreadScreen 值栈。 */
 sealed interface Route {
     data class Detail(val project: Project) : Route
-    data class Author(val author: cn.wqwlkj.gitbook.data.Account, val project: Project?) : Route
+    data class Author(val author: cn.wqwlkj.gitbook.data.Account) : Route
     data class Collection(val kind: String) : Route
     data object FollowingList : Route
     data class Repo(val project: Project, val mode: String) : Route
