@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -153,24 +154,48 @@ fun Discussion(project: Project, onPush: (Route) -> Unit, openWeb: (String) -> U
     }
 }
 
+/** 议题页会话：进议题/PR 详情再返回时保留所选分段、筛选、已加载列表与滚动位置。 */
+private class IssuesHubSession {
+    var tab by mutableStateOf("议题") // 议题 / Pull Requests
+    var filter by mutableStateOf("开放") // 开放 / 已关闭 / 全部
+    var issues by mutableStateOf<List<Issue>>(emptyList())
+    var pulls by mutableStateOf<List<cn.wqwlkj.gitbook.data.PullRequest>>(emptyList())
+    var page by mutableIntStateOf(0)
+    var more by mutableStateOf(false)
+    var loadedKey: String? = null
+    var scrollIndex by mutableIntStateOf(0)
+    var scrollOffset by mutableIntStateOf(0)
+}
+
+private object IssuesHubSessions {
+    private val sessions = mutableMapOf<String, IssuesHubSession>()
+    fun of(key: String): IssuesHubSession = sessions.getOrPut(key) { IssuesHubSession() }
+}
+
 /** 全部议题 / Pull Requests 双列表页（详情页「更多」进入），支持开放/已关闭/全部筛选与分页加载。 */
 @Composable
 fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Unit) {
     val scope = rememberCoroutineScope()
-    var tab by remember { mutableStateOf("议题") } // 议题 / Pull Requests
-    var filter by remember { mutableStateOf("开放") } // 开放 / 已关闭 / 全部
-    var issues by remember { mutableStateOf<List<Issue>>(emptyList()) }
-    var pulls by remember { mutableStateOf<List<cn.wqwlkj.gitbook.data.PullRequest>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    val session = remember(project.id) { IssuesHubSessions.of(project.id) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState(
+        initialFirstVisibleItemIndex = session.scrollIndex,
+        initialFirstVisibleItemScrollOffset = session.scrollOffset,
+    )
+    DisposableEffect(Unit) {
+        onDispose {
+            session.scrollIndex = listState.firstVisibleItemIndex
+            session.scrollOffset = listState.firstVisibleItemScrollOffset
+        }
+    }
+    var loading by remember {
+        mutableStateOf(session.loadedKey != "${session.tab}|${session.filter}")
+    }
     var loadingMore by remember { mutableStateOf(false) }
-    var more by remember { mutableStateOf(false) }
-    var page by remember { mutableIntStateOf(0) }
     var failure by remember { mutableStateOf<String?>(null) }
     var moreFailure by remember { mutableStateOf<String?>(null) }
     var revision by remember { mutableIntStateOf(0) }
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
 
-    fun stateParam(): String = when (filter) {
+    fun stateParam(): String = when (session.filter) {
         "开放" -> "open"
         "已关闭" -> "closed"
         else -> "all"
@@ -203,13 +228,15 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
         loading = true
         failure = null
         moreFailure = null
+        val activeTab = session.tab
+        val activeKey = "$activeTab|${session.filter}"
         try {
             val state = stateParam()
-            if (tab == "议题") {
+            if (activeTab == "议题") {
                 val (batch, lastPage, hasMore) = fetchIssues(1, state)
-                issues = batch
-                page = lastPage
-                more = hasMore
+                session.issues = batch
+                session.page = lastPage
+                session.more = hasMore
             } else {
                 val raw = GitHub.shared.get<List<cn.wqwlkj.gitbook.data.PullRequest>>(
                     "repos/${project.fullName}/pulls",
@@ -218,33 +245,35 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
                         "per_page" to "30", "page" to "1",
                     ),
                 )
-                pulls = raw
-                page = 1
-                more = raw.size == 30
+                session.pulls = raw
+                session.page = 1
+                session.more = raw.size == 30
             }
+            session.loadedKey = activeKey
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
+            session.loadedKey = null
             failure = e.userMessage
         }
         loading = false
     }
 
     fun loadMore() {
-        if (loading || loadingMore || !more || failure != null) return
+        if (loading || loadingMore || !session.more || failure != null) return
         loadingMore = true
         moreFailure = null
         val state = stateParam()
-        val next = page + 1
-        val currentTab = tab
+        val next = session.page + 1
+        val currentTab = session.tab
         scope.launch {
             try {
                 if (currentTab == "议题") {
                     val (batch, lastPage, hasMore) = fetchIssues(next, state)
-                    val seen = issues.map { it.number }.toMutableSet()
-                    issues = issues + batch.filter { seen.add(it.number) }
-                    page = lastPage
-                    more = hasMore
+                    val seen = session.issues.map { it.number }.toMutableSet()
+                    session.issues = session.issues + batch.filter { seen.add(it.number) }
+                    session.page = lastPage
+                    session.more = hasMore
                 } else {
                     val raw = GitHub.shared.get<List<cn.wqwlkj.gitbook.data.PullRequest>>(
                         "repos/${project.fullName}/pulls",
@@ -253,10 +282,10 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
                             "per_page" to "30", "page" to next.toString(),
                         ),
                     )
-                    val seen = pulls.map { it.number }.toMutableSet()
-                    pulls = pulls + raw.filter { seen.add(it.number) }
-                    page = next
-                    more = raw.size == 30
+                    val seen = session.pulls.map { it.number }.toMutableSet()
+                    session.pulls = session.pulls + raw.filter { seen.add(it.number) }
+                    session.page = next
+                    session.more = raw.size == 30
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -267,18 +296,23 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
         }
     }
 
-    LaunchedEffect(project.id, tab, filter, revision) {
+    LaunchedEffect(session.tab, session.filter, revision) {
+        val key = "${session.tab}|${session.filter}"
+        // 从详情返回（同分段同筛选且会话已有数据）：直接沿用列表与滚动位置，不再请求
+        if (revision == 0 && session.loadedKey == key) return@LaunchedEffect
+        session.scrollIndex = 0
+        session.scrollOffset = 0
         // 不能用挂起的 scrollToItem(0)：切筛选时列表处于加载中未挂载，会一直挂起等布局导致 load() 永不执行
         listState.requestScrollToItem(0)
         load()
     }
 
     // 滚到列表尾部附近自动加载下一页
-    val currentMore by rememberUpdatedState(more)
+    val currentMore by rememberUpdatedState(session.more)
     val currentLoading by rememberUpdatedState(loading || loadingMore)
     val currentFailure by rememberUpdatedState(failure != null || moreFailure != null)
-    val currentCount by rememberUpdatedState(if (tab == "议题") issues.size else pulls.size)
-    LaunchedEffect(listState, tab, filter, revision) {
+    val currentCount by rememberUpdatedState(if (session.tab == "议题") session.issues.size else session.pulls.size)
+    LaunchedEffect(listState, session.tab, session.filter, revision) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
             .collect { last ->
                 if (currentMore && !currentLoading && !currentFailure &&
@@ -289,7 +323,7 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
             }
     }
 
-    val emptyLabel = when (filter) {
+    val emptyLabel = when (session.filter) {
         "开放" -> "没有开放的"
         "已关闭" -> "没有已关闭的"
         else -> "没有"
@@ -298,14 +332,14 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
     Column(Modifier.fillMaxSize().background(paper)) {
         TitleBar("议题 · ${project.name}", onBack = onBack)
         // 与源码/动态页同款胶囊分段
-        SegmentRow(listOf("议题", "Pull Requests"), tab) { tab = it }
+        SegmentRow(listOf("议题", "Pull Requests"), session.tab) { if (session.tab != it) session.tab = it }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 3.dp),
         ) {
             listOf("开放", "已关闭", "全部").forEach { option ->
-                val active = option == filter
+                val active = option == session.filter
                 Text(
                     option,
                     fontSize = 12.sp,
@@ -314,7 +348,7 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(if (active) pop else mist)
-                        .clickable { if (!active) filter = option }
+                        .clickable { if (!active) session.filter = option }
                         .padding(horizontal = 12.dp, vertical = 5.dp),
                 )
             }
@@ -329,11 +363,11 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                     }
                     failure != null -> ErrorLine(failure!!) { revision += 1 }
-                    tab == "议题" && issues.isEmpty() -> Text(
+                    session.tab == "议题" && session.issues.isEmpty() -> Text(
                         "${emptyLabel}议题。", fontSize = 14.sp, color = secondaryText,
                         modifier = Modifier.padding(17.dp),
                     )
-                    tab != "议题" && pulls.isEmpty() -> Text(
+                    session.tab != "议题" && session.pulls.isEmpty() -> Text(
                         "$emptyLabel Pull Requests。", fontSize = 14.sp, color = secondaryText,
                         modifier = Modifier.padding(17.dp),
                     )
@@ -343,9 +377,9 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
                         contentPadding = PaddingValues(horizontal = 17.dp, vertical = 13.dp),
                         verticalArrangement = Arrangement.spacedBy(11.dp),
                     ) {
-                        if (tab == "议题") {
-                            items(count = issues.size, key = { issues[it].number }) { i ->
-                                val issue = issues[i]
+                        if (session.tab == "议题") {
+                            items(count = session.issues.size, key = { session.issues[it].number }) { i ->
+                                val issue = session.issues[i]
                                 Column(
                                     Modifier.fillMaxWidth().clickable { onPush(Route.Thread(project, issue)) },
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -367,8 +401,8 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
                                 HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
                             }
                         } else {
-                            items(count = pulls.size, key = { pulls[it].number }) { i ->
-                                val pr = pulls[i]
+                            items(count = session.pulls.size, key = { session.pulls[it].number }) { i ->
+                                val pr = session.pulls[i]
                                 Column(
                                     Modifier.fillMaxWidth().clickable { onPush(Route.PullRequest(project, pr.number)) },
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -401,7 +435,7 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
                                         "加载失败，点击重试", fontSize = 12.sp, color = pop,
                                         modifier = Modifier.clickable { loadMore() },
                                     )
-                                    more -> Text(
+                                    session.more -> Text(
                                         "加载更多", fontSize = 12.sp, color = pop,
                                         modifier = Modifier.clickable { loadMore() },
                                     )

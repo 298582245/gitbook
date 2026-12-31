@@ -117,12 +117,6 @@ fun ProfileScreen(onPush: (Route) -> Unit, onTodo: (String) -> Unit) {
                             HorizontalDivider(Modifier.padding(start = 54.dp), color = Color.Black.copy(alpha = 0.08f))
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    "GitBook · 发现开源好项目",
-                    fontSize = 12.sp, color = secondaryText,
-                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-                )
             }
         }
     }
