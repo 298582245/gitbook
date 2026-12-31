@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cn.wqwlkj.gitbook.data.FeedCache
 import cn.wqwlkj.gitbook.data.GitHub
 import cn.wqwlkj.gitbook.data.Project
 import cn.wqwlkj.gitbook.data.Story
@@ -48,17 +49,23 @@ fun RankScreen(onOpen: (Project) -> Unit) {
     var known by remember { mutableStateOf<Map<String, Project>>(emptyMap()) }
     var offline by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
-    var latest by remember { mutableStateOf<List<Project>>(emptyList()) }
+    var latest by remember {
+        mutableStateOf(FeedCache.get(FeedCache.KEY_RANK_LATEST)?.projects ?: emptyList())
+    }
     var latestOffline by remember { mutableStateOf(true) }
     var infoShown by rememberSaveable { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
-    /** 最新页签：联网拉热门项目按最近更新排序，失败回退随包精选。 */
+    /** 最新页签：联网拉热门项目按最近更新排序；失败优先用最近一次缓存，无缓存才回退随包精选。 */
     suspend fun loadLatest() {
         latestOffline = true
         loading = true
         try {
-            latest = GitHub.shared.search("stars:>500 archived:false", sort = "updated", page = 1, size = 30)
+            val fresh = GitHub.shared.search("stars:>500 archived:false", sort = "updated", page = 1, size = 30)
+            if (fresh.isNotEmpty()) {
+                latest = fresh
+                FeedCache.put(FeedCache.KEY_RANK_LATEST, fresh)
+            }
             latestOffline = false
         } catch (_: Exception) {
         } finally {
@@ -129,7 +136,7 @@ fun RankScreen(onOpen: (Project) -> Unit) {
 
     val trendMode = days != null || (choice == "总榜" && !offline)
     val fallback = if (choice == "总榜") Story.top else Story.projects.sortedByDescending { it.pushedAt ?: "" }
-    val shown = if (choice == "最新" && !latestOffline) latest else fallback
+    val shown = if (choice == "最新" && latest.isNotEmpty()) latest else fallback
 
     Column(Modifier.fillMaxSize()) {
         TitleBar("热榜")
@@ -183,6 +190,7 @@ fun RankScreen(onOpen: (Project) -> Unit) {
                         when {
                             choice == "总榜" -> "实时统计不可用 · 显示随包快照"
                             !latestOffline -> "热门项目 · 按最近更新排序"
+                            latest.isNotEmpty() -> "热门项目 · 按最近更新排序（最近缓存）"
                             else -> "精选项目 · 按最近推送排序（缓存）"
                         },
                         fontSize = 12.sp,

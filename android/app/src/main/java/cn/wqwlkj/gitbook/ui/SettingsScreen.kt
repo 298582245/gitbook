@@ -57,6 +57,7 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
     var tokenDialog by remember { mutableStateOf(false) }
     var colorDialog by remember { mutableStateOf(false) }
     val tokenSet = !data.personalToken.isNullOrBlank()
+    val appContext = androidx.compose.ui.platform.LocalContext.current
     // 在线更新：状态机与弹窗统一在 AppUpdate / UpdateDialog（启动自动检查也走同一套）
 
     // 浏览器偏好变更信号：与下方的 SettingsRow 调用在同一重组作用域内读取，选择后即时刷新
@@ -208,6 +209,31 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
             SettingsCard {
                 SettingsRow("缓存管理", arrow = true) { onPush(Route.Cache) }
                 HorizontalDivider(Modifier.padding(start = 16.dp), color = Divider)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 16.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("自动缓存最新内容", fontSize = 15.sp)
+                        Text(
+                            "后台定时缓存发现、最新与热榜内容",
+                            fontSize = 12.sp, color = secondaryText,
+                        )
+                    }
+                    Switch(
+                        checked = data.autoFeedCache,
+                        onCheckedChange = { value ->
+                            Library.shared.edit { it.copy(autoFeedCache = value) }
+                            if (value) {
+                                cn.wqwlkj.gitbook.data.FeedCacheWorker.ensure(appContext, force = true)
+                            } else {
+                                cn.wqwlkj.gitbook.data.FeedCacheWorker.cancel(appContext)
+                            }
+                        },
+                        colors = SwitchDefaults.colors(checkedTrackColor = pop),
+                    )
+                }
+                HorizontalDivider(Modifier.padding(start = 16.dp), color = Divider)
                 SettingsRow("隐私与数据使用", arrow = true) { onPush(Route.Privacy) }
             }
             SettingsCard {
@@ -224,7 +250,7 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
                         modifier = Modifier.clickable { openWeb("https://play.clickhouse.com") },
                     )
                     Text(
-                        "内置精选资料采集于 2026 年 12 月 17 日。离线时显示内置内容。插画仅作封面，详情中的项目图片来自原仓库。非 GitHub 官方应用。",
+                        "内置精选资料采集于 2026 年 12 月 17 日。联网成功的内容会自动缓存，离线时优先显示最近缓存，无缓存才显示内置内容。插画仅作封面，详情中的项目图片来自原仓库。非 GitHub 官方应用。",
                         fontSize = 12.sp, color = secondaryText, lineHeight = 17.sp,
                     )
                 }
@@ -505,6 +531,7 @@ fun CacheSettingsScreen(onBack: () -> Unit, onTodo: (String) -> Unit) {
                         runCatching {
                             GitHub.shared.clearCache()
                             ResponseCache.images.clear()
+                            cn.wqwlkj.gitbook.data.FeedCache.clear()
                         }
                         Thumbnails.clear()
                         refresh()
@@ -545,7 +572,7 @@ fun PrivacyScreen(onBack: () -> Unit, openWeb: (String) -> Unit) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("访问第三方服务", fontSize = 13.sp, color = secondaryText)
                     Text(
-                        "浏览、搜索、查看图片或下载源码时，应用直接向 GitHub 及其内容分发服务请求数据。查询可能包含搜索词、作者名、仓库名或文件路径。涨星榜会向 ClickHouse 的公开服务查询统计。服务提供方可收到 IP 地址等网络信息。",
+                        "浏览、搜索、查看图片或下载源码时，应用直接向 GitHub 及其内容分发服务请求数据。查询可能包含搜索词、作者名、仓库名或文件路径。涨星榜会向 ClickHouse 的公开服务查询统计。开启「自动缓存最新内容」时，应用会在后台定时向 GitHub 刷新发现、最新与热榜数据。服务提供方可收到 IP 地址等网络信息。",
                         fontSize = 14.sp, lineHeight = 21.sp,
                     )
                     LinkLine("GitHub 隐私声明") {

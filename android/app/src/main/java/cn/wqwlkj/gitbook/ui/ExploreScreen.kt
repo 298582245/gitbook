@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cn.wqwlkj.gitbook.data.FeedCache
 import cn.wqwlkj.gitbook.data.FetchPolicy
 import cn.wqwlkj.gitbook.data.GitHub
 import cn.wqwlkj.gitbook.data.Project
@@ -184,9 +185,12 @@ private fun Feed(mode: String, topic: String, onOpen: (cn.wqwlkj.gitbook.data.Pr
                 val nextPage = if (mode == "最新") page + 1 else startPage + page
                 GitHub.shared.search(baseQuery(), sort = sortName(), page = nextPage, size = 24)
             }.onSuccess { batch ->
-                results = results + batch
+                // 首次加载（含预置缓存）直接替换；滚动加载下一页才追加
+                results = if (page == 0) batch else results + batch
                 page += 1
                 more = batch.size == 24
+                // 成功结果落盘：下次获取失败时显示这次的内容，而不是随包旧快照
+                FeedCache.put(FeedCache.key(mode, topic), results)
             }.onFailure { e ->
                 error = e.userMessage
             }
@@ -217,6 +221,7 @@ private fun Feed(mode: String, topic: String, onOpen: (cn.wqwlkj.gitbook.data.Pr
                 page = 1
                 more = batch.size == 24
             }
+            FeedCache.put(FeedCache.key(mode, topic), batch)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -227,12 +232,13 @@ private fun Feed(mode: String, topic: String, onOpen: (cn.wqwlkj.gitbook.data.Pr
     }
 
     LaunchedEffect(mode, topic) {
-        delay(300)
-        results = emptyList()
+        // 先显示最近一次成功缓存（没有缓存才回退随包精选），再联网更新
+        results = FeedCache.get(FeedCache.key(mode, topic))?.projects ?: emptyList()
         page = 0
         more = false
         error = null
         pending = null
+        delay(300)
         startPage = (1..12).random()
         loadNext()
     }

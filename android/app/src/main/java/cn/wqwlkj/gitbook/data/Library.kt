@@ -28,6 +28,8 @@ data class LibraryData(
     val autoTranslate: Boolean = true,
     /** 通知关注：通知栏常驻显示每次后台检查的结果。 */
     val watchStatusNotify: Boolean = true,
+    /** 后台自动缓存最新内容：定时刷新发现/最新/热榜的本地缓存。 */
+    val autoFeedCache: Boolean = true,
     /** 用户自填的 GitHub Personal Access Token：未登录时提升限额到 5000 次/小时。 */
     val personalToken: String? = null,
 ) {

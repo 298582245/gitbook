@@ -121,6 +121,8 @@ class MainActivity : ComponentActivity() {
             Library.shared.edit { it.copy(account = null) }
         }
         cn.wqwlkj.gitbook.data.WatchWorker.ensure(this)
+        // 后台自动缓存最新内容：定时刷新发现/最新/热榜缓存（设置里可关，默认开）
+        cn.wqwlkj.gitbook.data.FeedCacheWorker.ensure(this)
         // 启动时静默检查更新：发现新版本发一条通知（同 key 只发一次，不会重复轰炸）
         kotlinx.coroutines.MainScope().launch {
             runCatching {
