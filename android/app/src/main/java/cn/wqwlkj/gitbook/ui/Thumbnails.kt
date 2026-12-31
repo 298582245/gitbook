@@ -28,11 +28,21 @@ object Thumbnails {
         cache.get(key)?.let { return@withContext it }
 
         val data: ByteArray? = if (source.startsWith("https://")) {
-            val (bytes, status) = ResponseCache.images.load(
-                Http.Request(source), ::fetchImage,
-                scope = "image", ttl = 604_800, kind = ResponseCache.Kind.IMAGE,
-            )
-            if (status == 200 && bytes.size < 18_000_000) bytes else null
+            val (bytes, status) = try {
+                // 图片多用短超时：连不上尽快走重试，不干等 16s
+                ResponseCache.images.load(
+                    Http.Request(source, connectTimeout = 8_000, readTimeout = 20_000), ::fetchImage,
+                    scope = "image", ttl = 604_800, kind = ResponseCache.Kind.IMAGE,
+                )
+            } catch (error: Throwable) {
+                android.util.Log.w("GitBookImg", "图片加载失败 $source", error)
+                throw error
+            }
+            if (status == 200 && bytes.size < 18_000_000) bytes
+            else {
+                android.util.Log.w("GitBookImg", "bad response $status size=${bytes.size} $source")
+                null
+            }
         } else {
             runCatching { App.context.assets.open("Content/$source").use { it.readBytes() } }.getOrNull()
         }

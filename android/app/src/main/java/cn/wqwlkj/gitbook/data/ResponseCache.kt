@@ -345,6 +345,8 @@ class ResponseCache(
                             ?: old?.modified?.let { put("If-Modified-Since", it) }
                     },
                     body = request.body,
+                    connectTimeout = request.connectTimeout,
+                    readTimeout = request.readTimeout,
                 )
                 stats.requests += 1
                 val created = Flight(UUID.randomUUID(), CompletableDeferred())

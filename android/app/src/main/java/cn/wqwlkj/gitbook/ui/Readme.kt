@@ -30,7 +30,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,6 +42,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.AnnotatedString
@@ -58,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.wqwlkj.gitbook.data.Account
 import cn.wqwlkj.gitbook.data.Project
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** README 解析，对应 Repository.swift 的 Readme 枚举。 */
@@ -801,7 +806,7 @@ private fun TableCell(
     }
 }
 
-/** README 正文图片：位图直接显示（Fit 限高），SVG 徽章等解不了的显示为 alt 文字胶囊；点击全屏预览（被链接包裹时点开链接）。 */
+/** README 正文图片：滚动到视口附近才加载（懒加载），失败自动重试；位图 Fit 限高，解不了的 SVG 徽章显示为 alt 胶囊；点击全屏预览（被链接包裹时点开链接）。 */
 @Composable
 private fun MarkdownImage(
     img: Img,
@@ -811,35 +816,73 @@ private fun MarkdownImage(
 ) {
     var bitmap by remember(img.url) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var failed by remember(img.url) { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(img.url) {
-        bitmap = runCatching { Thumbnails.load(img.url, 760) }.getOrNull()
-        if (bitmap == null) failed = true
+    var retry by remember(img.url) { mutableIntStateOf(0) }
+    var visible by remember(img.url) { mutableStateOf(false) }
+    // 懒加载闸门：未进入视口（下方多留 200dp 预热区）前不发起请求
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    val preloadPx = with(density) { (screenH + 200).dp.toPx() }
+    val gate = if (visible) Modifier else Modifier.onGloballyPositioned { coords ->
+        val y = coords.positionInRoot().y
+        if (y < preloadPx && y + coords.size.height > -preloadPx) visible = true
+    }
+    LaunchedEffect(img.url, visible, retry) {
+        if (!visible) return@LaunchedEffect
+        var attempt = 0
+        while (true) {
+            try {
+                val loaded = Thumbnails.load(img.url, 760)
+                if (loaded != null) {
+                    bitmap = loaded
+                    failed = false
+                } else {
+                    failed = true
+                }
+                break
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                // 连接超时/网络抖动：退避重试，5 次仍失败才显示 alt 胶囊（点击可重试）
+                attempt += 1
+                if (attempt >= 5) {
+                    failed = true
+                    break
+                }
+                delay(500L * attempt)
+            }
+        }
     }
     val loaded = bitmap
     val open: () -> Unit = { img.link?.let(onLink) ?: onOpen() }
-    when {
-        loaded != null -> Box(
-            modifier.height(170.dp).clickable { open() },
-            contentAlignment = Alignment.Center,
-        ) {
-            androidx.compose.foundation.Image(
-                bitmap = loaded,
-                contentDescription = img.alt,
-                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
+    Box(modifier.then(gate)) {
+        when {
+            loaded != null -> Box(
+                Modifier.fillMaxWidth().height(170.dp).clickable { open() },
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.foundation.Image(
+                    bitmap = loaded,
+                    contentDescription = img.alt,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            failed && img.alt.isNotBlank() -> Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(mist)
+                    .clickable { if (img.link != null) onLink(img.link) else { failed = false; retry += 1 } }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+            ) {
+                Text(img.alt, fontSize = 12.sp, color = secondaryText, maxLines = 1)
+            }
+            failed -> Box(
+                Modifier.fillMaxWidth().height(34.dp)
+                    .clickable { if (img.link != null) onLink(img.link) else { failed = false; retry += 1 } },
             )
+            else -> Box(modifier = Modifier.fillMaxWidth().height(90.dp).clip(RoundedCornerShape(10.dp)).background(mist))
         }
-        failed && img.alt.isNotBlank() -> Box(
-            modifier
-                .clip(RoundedCornerShape(9.dp))
-                .background(mist)
-                .clickable(enabled = img.link != null) { open() }
-                .padding(horizontal = 12.dp, vertical = 7.dp),
-        ) {
-            Text(img.alt, fontSize = 12.sp, color = secondaryText, maxLines = 1)
-        }
-        failed -> Box(modifier.height(34.dp))
-        else -> Box(modifier.height(90.dp).clip(RoundedCornerShape(10.dp)).background(mist))
     }
 }
 
