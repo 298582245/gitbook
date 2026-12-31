@@ -999,30 +999,15 @@ private fun MarkdownTable(
     onOpen: (Img) -> Unit,
 ) {
     val colCount = header.size
-    // 列宽按去掉图片标记后的文字长度计算（图片 tokens 的 URL 不该撑宽列）；图片列给一个小基准
     val weights = (0 until colCount).map { c ->
-        val cells = sequenceOf(header[c]) + rows.asSequence().mapNotNull { it.getOrNull(c) }
-        val longest = cells.maxOfOrNull { cell ->
-            val text = cell.replace(imgTokenRe, "")
-            val w = text.sumOf { ch -> if (ch.code >= 0x2E80) 2.0 else 1.0 }.toInt()
-            if (text.trim() != cell.trim()) maxOf(w, 5) else w
-        } ?: 1
+        val longest = (sequenceOf(header[c]) + rows.asSequence().mapNotNull { it.getOrNull(c) })
+            .maxOfOrNull { w -> w.sumOf { ch -> if (ch.code >= 0x2E80) 2.0 else 1.0 }.toInt() } ?: 1
         kotlin.math.sqrt(maxOf(longest, 1).toDouble()).toFloat()
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val minCol = 55.dp
-        val maxMinCol = 120.dp
         val sumW = weights.sum()
-        val widths = weights.mapIndexed { c, w ->
-            // 保底下限：按该列最长文字的自然宽度估算（上限 120dp，避免超长描述列撑爆整表）
-            val textW = (sequenceOf(header[c]) + rows.asSequence().mapNotNull { it.getOrNull(c) })
-                .maxOfOrNull { cell ->
-                    cell.replace(imgTokenRe, "").trim().sumOf { ch -> if (ch.code >= 0x2E80) 2.0 else 1.0 }.toInt()
-                } ?: 0
-            val natural = (7.0 * textW + 20.0).dp
-            val floor = natural.coerceAtMost(maxMinCol).coerceAtLeast(minCol)
-            (maxWidth * (w / sumW)).coerceAtLeast(floor)
-        }
+        val widths = weights.map { maxWidth * (it / sumW) }.map { it.coerceAtLeast(minCol) }
         val total = widths.reduce { a, b -> a + b }
         Column(
             Modifier
