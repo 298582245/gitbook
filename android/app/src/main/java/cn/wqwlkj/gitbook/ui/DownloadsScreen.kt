@@ -106,6 +106,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
             ) {
                 items(ordered.size, key = { ordered[it].key }) { index ->
                     val task = ordered[index]
+                    val isApk = task.title.endsWith(".apk", ignoreCase = true)
                     fun openTask() {
                         if (!cn.wqwlkj.gitbook.data.Downloads.openFile(context, task.repo, task.title)) {
                             android.widget.Toast.makeText(
@@ -156,6 +157,17 @@ fun DownloadsScreen(onBack: () -> Unit) {
                                         RowAction("删除") { DownloadCenter.cancel(task) }
                                     }
                                     DownloadCenter.State.DONE -> {
+                                        if (isApk) {
+                                            RowAction("安装") {
+                                                if (!cn.wqwlkj.gitbook.data.Downloads.installApk(context, task.repo, task.title)) {
+                                                    android.widget.Toast.makeText(
+                                                        context,
+                                                        "无法安装：请在系统设置里允许安装未知应用后再试，或确认文件仍在 Downloads/GitBook 中",
+                                                        android.widget.Toast.LENGTH_LONG,
+                                                    ).show()
+                                                }
+                                            }
+                                        }
                                         if (task.kind == "ZIP" && !task.unpacked) {
                                             RowAction("解压") { DownloadCenter.unzip(task) }
                                         }

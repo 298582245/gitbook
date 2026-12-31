@@ -102,6 +102,24 @@ object Downloads {
 
     private val DIRECTORY = Environment.DIRECTORY_DOWNLOADS + "/GitBook"
 
+    /** 已下载 APK 的 URI：API 29+ 走 MediaStore，低版本走 FileProvider 共享应用外部下载目录。 */
+    fun apkUri(subdir: String, name: String): android.net.Uri? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return fileUri(subdir, name)
+        val file = File(legacyDir(subdir), name)
+        if (!file.exists()) return null
+        return runCatching {
+            androidx.core.content.FileProvider.getUriForFile(
+                App.context, "${App.context.packageName}.files", file,
+            )
+        }.getOrNull()
+    }
+
+    /** 调起系统安装器安装已下载的 APK；未授权「安装未知应用」时会先跳到授权页并返回 false。 */
+    fun installApk(context: android.content.Context, subdir: String, name: String): Boolean {
+        val uri = apkUri(subdir, name) ?: return false
+        return Updater.install(context, uri)
+    }
+
     /**
      * 打开已下载的文件（与 QQ「用其他应用打开」同一套路）：
      * 从 MediaStore.Downloads 查到该文件的 content:// URI，配对应文件 MIME 发 ACTION_VIEW 并授权，
