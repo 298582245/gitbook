@@ -229,7 +229,7 @@ private fun htmlAttr(tag: String, name: String): String =
  * 内嵌图片时输出链接图片 [![alt](src)](href)，由图片渲染层支持「点击打开链接」。
  * 无 href 或 javascript: 锚点只保留内部内容；空锚点（<a name>）直接丢弃。
  */
-private fun htmlAnchorToMd(attrs: String, innerRaw: String): String {
+private fun htmlAnchorToMd(attrs: String, innerRaw: String, inTable: Boolean = false): String {
     val href = Regex("(?i)\\bhref\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))").find(attrs)?.let { m ->
         m.groupValues.drop(1).firstOrNull { it.isNotEmpty() }.orEmpty()
     }.orEmpty().trim()
@@ -246,8 +246,12 @@ private fun htmlAnchorToMd(attrs: String, innerRaw: String): String {
                 else -> "![$alt]($src)"
             }
         }.filter { it.isNotEmpty() }.toList()
-        // 独立成行：图片链接交给整行图片渲染（支持「点击图片打开链接」），行内并排的也各自成行
-        if (imgs.isNotEmpty()) return "\n\n" + imgs.joinToString("\n\n") + "\n\n"
+        // 独立成行：图片链接交给整行图片渲染（支持「点击图片打开链接」），行内并排的也各自成行；
+        // 表格行里必须保持行内，加空行会把表格行拆断导致整表解析失败
+        if (imgs.isNotEmpty()) {
+            return if (inTable) imgs.joinToString(" ")
+            else "\n\n" + imgs.joinToString("\n\n") + "\n\n"
+        }
     }
     val text = inner
         .replace(Regex("(?i)<br\\s*/?>"), " ")
@@ -335,7 +339,7 @@ private fun prep(raw0: String): String {
     s = s.replace(Regex("(?i)</?picture>"), "")
     // <a> 先整体改写：支持内嵌加粗/换行/图片（语言切换链接、图片链接）；<a name> 空锚点丢弃
     s = Regex("(?is)<a\\b([^>]*)>(.*?)</a>").replace(s) { m ->
-        htmlAnchorToMd(m.groupValues[1], m.groupValues[2])
+        htmlAnchorToMd(m.groupValues[1], m.groupValues[2], isTableLineAt(s, m.range.first))
     }
     s = normalizeImageTags(s)
     s = s.replace(Regex("(?i)<br\\s*/?>"), "\n")
