@@ -94,13 +94,15 @@ object NotifyLog {
 
     private fun persist() = runCatching { file.writeText(AppJson.encodeToString(entries.value)) }
 
-    fun record(key: String, repoFull: String, number: Int, title: String, text: String) {
-        if (entries.value.any { it.key == key }) return
+    /** 留底一条通知，返回是否为新记录（同 key 已通知过返回 false）。 */
+    fun record(key: String, repoFull: String, number: Int, title: String, text: String): Boolean {
+        if (entries.value.any { it.key == key }) return false
         val list = (entries.value + Entry(key, repoFull, number, title, text, System.currentTimeMillis()))
             .sortedByDescending { it.time }
             .take(100)
         entries.value = list
         persist()
+        return true
     }
 
     fun markRead(key: String) {

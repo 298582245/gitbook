@@ -104,7 +104,12 @@ object WatchNotify {
 
     fun post(context: Context, key: String, title: String, text: String, repoFull: String = "", number: Int = 0) {
         // 无论如何先留底：系统通知被清了，App 内通知记录还在
-        if (repoFull.isNotEmpty()) NotifyLog.record(key, repoFull, number, title, text)
+        if (repoFull.isNotEmpty()) {
+            val fresh = NotifyLog.record(key, repoFull, number, title, text)
+            // commit:/repo: 的 key 带唯一提交 sha / 事件 id，已通知过的同一事件不再弹第二次；
+            // issue: 的 key 只有仓库+编号（每条新评论复用同一 key），不按 key 拦截
+            if (!fresh && (key.startsWith("commit:") || key.startsWith("repo:"))) return
+        }
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             androidx.core.content.ContextCompat.checkSelfPermission(
                 context, android.Manifest.permission.POST_NOTIFICATIONS,
@@ -140,6 +145,17 @@ object WatchNotify {
 class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        // 启动时 ensure 会 CANCEL_AND_REENQUEUE 立即重排，旧任务若正卡在网络请求上不会及时取消，
+        // 两个实例并发检查会重复通知；进程内只允许一个在跑
+        if (!running.compareAndSet(false, true)) return Result.success()
+        try {
+            return check()
+        } finally {
+            running.set(false)
+        }
+    }
+
+    private suspend fun check(): Result {
         val watches = WatchStore.items.value
         val context = applicationContext
         WatchNotify.dispatched = 0
@@ -155,7 +171,10 @@ class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                     else -> {
                         // 动态（新提交）失败不影响事件流检测
                         runCatching { checkCommits(context, watch) }
-                        checkRepo(context, watch)
+                        // 关键：checkCommits 已把 lastCommit 推进到新提交；这里必须重新取最新记录再更新事件流，
+                        // 否则用循环开头的旧快照 copy(lastEvent) 会把 lastCommit 覆盖回旧值，下一轮同一提交重复通知
+                        val latest = WatchStore.get(watch.repoFull, watch.number) ?: watch
+                        checkRepo(context, latest)
                     }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -262,6 +281,7 @@ class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
     companion object {
         private val INTERESTING = setOf("ReleaseEvent")
         private const val NAME = "gitbook-watch"
+        private val running = java.util.concurrent.atomic.AtomicBoolean(false)
 
         /**
          * 每 15 分钟后台检查一次（系统允许的最短周期），网络可用时执行。
