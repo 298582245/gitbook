@@ -77,6 +77,10 @@ fun NotificationsScreen(onBack: () -> Unit, onPush: (Route) -> Unit) {
                                     )
                                     entry.tag.isNotEmpty() -> Route.ReleaseDetail(project, entry.tag)
                                     entry.sha.isNotEmpty() -> Route.CommitDetail(project, entry.sha, entry.message)
+                                    entry.mode.isNotEmpty() -> {
+                                        RepoSession.modes[project.id] = entry.mode
+                                        Route.Repo(project, entry.mode)
+                                    }
                                     else -> Route.Detail(project)
                                 },
                             )

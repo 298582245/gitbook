@@ -20,5 +20,6 @@ object App {
         val sha: String = "",
         val message: String = "",
         val tag: String = "",
+        val mode: String = "",
     )
 }

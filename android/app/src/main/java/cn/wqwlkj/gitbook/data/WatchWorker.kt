@@ -106,10 +106,11 @@ object WatchNotify {
         context: Context, key: String, title: String, text: String,
         repoFull: String = "", number: Int = 0,
         sha: String = "", message: String = "", tag: String = "",
+        mode: String = "",
     ) {
         // 无论如何先留底：系统通知被清了，App 内通知记录还在
         if (repoFull.isNotEmpty()) {
-            val fresh = NotifyLog.record(key, repoFull, number, title, text, sha, message, tag)
+            val fresh = NotifyLog.record(key, repoFull, number, title, text, sha, message, tag, mode)
             // commit:/repo: 的 key 带唯一提交 sha / 事件 id，已通知过的同一事件不再弹第二次；
             // issue: 的 key 只有仓库+编号（每条新评论复用同一 key），不按 key 拦截
             if (!fresh && (key.startsWith("commit:") || key.startsWith("repo:"))) return
@@ -129,6 +130,7 @@ object WatchNotify {
             putExtra("gitbook_sha", sha)
             putExtra("gitbook_message", message)
             putExtra("gitbook_tag", tag)
+            putExtra("gitbook_mode", mode)
         }
         val pending = PendingIntent.getActivity(
             context, key.hashCode(), intent,
@@ -221,7 +223,7 @@ class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
     /** 动态：默认分支有新提交 → 按提交逐条通知（与仓库页「动态」同源 /commits）。 */
     private suspend fun checkCommits(context: Context, watch: WatchStore.Watch) {
         val commits: List<Commit> = GitHub.shared.get(
-            "repos/${watch.repoFull}/commits", mapOf("per_page" to "8"),
+            "repos/${watch.repoFull}/commits", mapOf("per_page" to "20"),
         )
         if (commits.isEmpty()) return
         val newest = commits.first().sha
@@ -232,7 +234,8 @@ class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         }
         if (newest == watch.lastCommit) return
         val fresh = commits.takeWhile { it.sha != watch.lastCommit }
-        for (commit in fresh.take(3)) {
+        if (fresh.size == 1) {
+            val commit = fresh.first()
             val message = commit.commit.message.lineSequence().firstOrNull() ?: "新提交"
             val who = commit.commit.author?.name ?: "作者"
             WatchNotify.post(
@@ -241,12 +244,14 @@ class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                 repoFull = watch.repoFull, number = 0,
                 sha = commit.sha, message = message,
             )
-        }
-        if (fresh.size > 3) {
+        } else {
+            // 一次拿到多条新提交（比如合并分支）：只发一条汇总，点击直接进仓库「动态」页
             WatchNotify.post(
-                context, key = "commit:${watch.repoFull}:${newest}:more",
-                title = watch.title, text = "还有 ${fresh.size - 3} 条新提交，点开 App 查看",
-                repoFull = watch.repoFull,
+                context, key = "commit:${watch.repoFull}:${newest}:batch",
+                title = watch.title,
+                text = "有 ${fresh.size}${if (fresh.size >= 20) "+" else ""} 条新提交，点击查看动态",
+                repoFull = watch.repoFull, number = 0,
+                mode = "动态",
             )
         }
         WatchStore.update(watch.copy(lastCommit = newest))

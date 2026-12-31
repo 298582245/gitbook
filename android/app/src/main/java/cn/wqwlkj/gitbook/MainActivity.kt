@@ -190,6 +190,7 @@ class MainActivity : ComponentActivity() {
             sha = intent.getStringExtra("gitbook_sha") ?: "",
             message = intent.getStringExtra("gitbook_message") ?: "",
             tag = intent.getStringExtra("gitbook_tag") ?: "",
+            mode = intent.getStringExtra("gitbook_mode") ?: "",
         )
     }
 
@@ -246,6 +247,10 @@ private fun Shell() {
             )
             target.tag.isNotEmpty() -> path.add(Route.ReleaseDetail(project, target.tag))
             target.sha.isNotEmpty() -> path.add(Route.CommitDetail(project, target.sha, target.message))
+            target.mode.isNotEmpty() -> {
+                cn.wqwlkj.gitbook.ui.RepoSession.modes[project.id] = target.mode
+                path.add(Route.Repo(project, target.mode))
+            }
         }
     }
 
