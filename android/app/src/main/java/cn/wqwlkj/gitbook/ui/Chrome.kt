@@ -53,7 +53,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun PageBarShell(center: @Composable () -> Unit, onPush: (Route) -> Unit) {
     var menuOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().height(46.dp).background(paper).padding(horizontal = 6.dp)) {
+    Box(Modifier.fillMaxWidth().height(46.dp).background(paper).padding(horizontal = 8.dp)) {
         Box(
             Modifier
                 .align(Alignment.CenterStart)
@@ -150,7 +150,7 @@ fun SwipeRow(
                     .clickable { confirming = true },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(label, color = Accent.onColor, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         // 前景层：内容随手势平移，滑过一半松手吸附到展开位
@@ -202,10 +202,10 @@ fun SwipeRow(
 @Composable
 fun TitleBar(title: String, onBack: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
     Box(
-        Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 6.dp),
+        Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         if (onBack != null) Box(Modifier.align(Alignment.CenterStart)) { BackButton(onBack) }
         if (trailing != null) Box(Modifier.align(Alignment.CenterEnd)) { trailing() }
     }
@@ -219,7 +219,7 @@ fun BackButton(onBack: () -> Unit) {
             .padding(start = 4.dp)
             .size(34.dp)
             .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(Color.Black.copy(alpha = 0.05f))
+            .background(mist)
             .clickable(onClick = onBack),
         contentAlignment = Alignment.Center,
     ) {
@@ -242,7 +242,7 @@ fun FollowChip(author: String, data: cn.wqwlkj.gitbook.data.LibraryData, onTodo:
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
                 .background(mist)
                 .clickable { onTodo("在浏览器管理关注") }
-                .padding(horizontal = 10.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
         )
     } else {
         val active = data.followed.contains(author.lowercase())
@@ -258,7 +258,7 @@ fun FollowChip(author: String, data: cn.wqwlkj.gitbook.data.LibraryData, onTodo:
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
                 .clickable { cn.wqwlkj.gitbook.data.Library.shared.follow(author) }
                 .padding(horizontal = 12.dp)
-                .padding(vertical = 10.dp),
+                .padding(vertical = 12.dp),
         )
     }
 }
@@ -282,7 +282,7 @@ fun AccountBadge(account: cn.wqwlkj.gitbook.data.Account?, size: androidx.compos
                 .background(mist),
             contentAlignment = Alignment.Center,
         ) {
-            Text("G", fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.Bold, color = secondaryText)
+            Text("G", fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.SemiBold, color = secondaryText)
         }
     }
 }
@@ -292,10 +292,10 @@ fun AccountBadge(account: cn.wqwlkj.gitbook.data.Account?, size: androidx.compos
 fun SegmentRow(options: List<String>, selected: String, onSelect: (String) -> Unit) {
     Row(
         Modifier
-            .padding(horizontal = 15.dp, vertical = 6.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(9.dp))
-            .background(Color(0xFF767680).copy(alpha = 0.12f))
+            .background(track)
             .padding(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -307,7 +307,7 @@ fun SegmentRow(options: List<String>, selected: String, onSelect: (String) -> Un
                     .clip(RoundedCornerShape(7.dp))
                     .background(if (active) paper else Color.Transparent)
                     .clickable { onSelect(option) }
-                    .padding(vertical = 6.dp),
+                    .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -327,10 +327,10 @@ fun SegmentRow(options: List<String>, selected: String, onSelect: (String) -> Un
 fun TextSegmentRow(options: List<String>, selected: String, onSelect: (String) -> Unit) {
     Row(
         Modifier
-            .padding(horizontal = 15.dp, vertical = 6.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(9.dp))
-            .background(Color(0xFF767680).copy(alpha = 0.12f))
+            .background(track)
             .padding(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -347,13 +347,13 @@ fun TextSegmentRow(options: List<String>, selected: String, onSelect: (String) -
                     .clickable(interactionSource = interaction, indication = null) {
                         if (!active) onSelect(option)
                     }
-                    .padding(vertical = 7.dp),
+                    .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     option,
                     fontSize = 14.sp,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (active) pop else secondaryText,
                     maxLines = 1,
                 )
@@ -371,9 +371,9 @@ fun EmptyState(
     action: (@Composable () -> Unit)? = null,
 ) {
     Column(
-        Modifier.fillMaxSize().padding(top = 95.dp, start = 30.dp, end = 30.dp),
+        Modifier.fillMaxSize().padding(top = 96.dp, start = 32.dp, end = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (icon != null) Icon(icon, null, tint = secondaryText, modifier = Modifier.height(44.dp))
         Text(title, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = ink)
@@ -419,7 +419,7 @@ fun RefreshBox(
                 isRefreshing = refreshing,
                 // 自定义 indicator 不会自动居中，必须显式对齐顶部中央
                 modifier = Modifier.align(Alignment.TopCenter),
-                containerColor = androidx.compose.ui.graphics.Color.White,
+                containerColor = paper,
                 color = pop,
             )
         },
@@ -448,7 +448,7 @@ fun WatchBell(repoFull: String, number: Int = 0, title: String = "", known: Int 
         tint = if (watching) pop else ink,
         modifier = Modifier
             .size(44.dp)
-            .padding(11.dp)
+            .padding(12.dp)
             .clickable {
                 if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
                         context, android.Manifest.permission.POST_NOTIFICATIONS,
@@ -538,8 +538,8 @@ fun TranslateAction(box: TranslationBox, auto: Boolean = true, pieces: () -> Lis
 
     Text(
         when {
-            box.busy -> "译…"
-            box.failed -> "译!"
+            box.busy -> "翻译中"
+            box.failed -> "重试"
             box.hasTranslation -> "原文"
             else -> "译"
         },
@@ -547,6 +547,6 @@ fun TranslateAction(box: TranslationBox, auto: Boolean = true, pieces: () -> Lis
         color = if (box.busy || box.failed) secondaryText else pop,
         modifier = Modifier
             .clickable(enabled = !box.busy) { run() }
-            .padding(horizontal = 9.dp, vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }

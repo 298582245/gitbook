@@ -25,6 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowOutward
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
@@ -378,7 +380,7 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
         // 搜索框行
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().background(paper).padding(horizontal = 14.dp, vertical = 9.dp),
+            modifier = Modifier.fillMaxWidth().background(paper).padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -398,7 +400,7 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
                     keyboardActions = KeyboardActions(onSearch = { submitSearch(input) }),
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 7.dp, vertical = 11.dp)
+                        .padding(horizontal = 8.dp, vertical = 12.dp)
                         .focusRequester(requester),
                     decorationBox = { inner ->
                         Box {
@@ -425,7 +427,7 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
                 fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = pop,
                 modifier = Modifier
                     .clickable { submitSearch(input) }
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                    .padding(horizontal = 8.dp, vertical = 12.dp),
             )
         }
         if (selection.isNotEmpty()) {
@@ -447,7 +449,7 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
                     item {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { submitSearch(key) }
@@ -475,7 +477,7 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
                             Icon(Icons.Filled.History, null, tint = secondaryText, modifier = Modifier.size(18.dp))
                             Text(
                                 term, fontSize = 15.sp, maxLines = 1,
-                                modifier = Modifier.weight(1f).padding(start = 10.dp, top = 12.dp, bottom = 12.dp),
+                                modifier = Modifier.weight(1f).padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
                             )
                             Icon(
                                 Icons.Filled.Close, "删除这条历史",
@@ -488,7 +490,7 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
                                             d.copy(recentQueries = d.recentQueries.filter { it != term })
                                         }
                                     }
-                                    .padding(3.dp),
+                                    .padding(4.dp),
                             )
                         }
                     }
@@ -528,8 +530,8 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
             // 筛选行：排序并排文字选择 + 语言下拉
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 searchSorts.forEach { option ->
                     val active = option == sort
@@ -537,7 +539,7 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
                     Text(
                         option,
                         fontSize = if (active) 14.sp else 13.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                         color = if (active) pop else secondaryText,
                         modifier = Modifier
                             .clickable(interactionSource = interaction, indication = null) {
@@ -556,7 +558,7 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 7.dp, end = 7.dp, bottom = 10.dp),
+                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 12.dp),
                 ) {
                     if (items.isEmpty() && !loading && error == null) {
                         item { EmptyState("没有找到「$selection」", "换个关键词，或检查拼写试试。") }
@@ -579,7 +581,7 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onPush(Route.Author(user)) }
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                         ) {
                             AccountBadge(user, 40.dp)
                             Column(Modifier.weight(1f)) {
@@ -588,7 +590,7 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
                             }
                             Text("›", fontSize = 16.sp, color = secondaryText)
                         }
-                        HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                        HorizontalDivider(color = hairline, thickness = 0.5.dp)
                     }
                     item { SearchFooter(loading, error, more, users.isNotEmpty(), retryLoad) { loadNext() } }
                 }
@@ -603,33 +605,34 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
                         val hit = issues[i]
                         val closed = hit.state == "closed"
                         Column(
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable(enabled = hit.repoFull.isNotEmpty()) {
                                     onPush(Route.Thread(hit.project, hit.issue))
                                 }
-                                .padding(horizontal = 16.dp, vertical = 11.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                         ) {
                             Text(hit.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 2)
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Text(
-                                    if (closed) "✓" else "○",
-                                    fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                    color = if (closed) pop else success,
+                                Icon(
+                                    if (closed) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                                    contentDescription = if (closed) "已关闭" else "开放",
+                                    tint = if (closed) pop else success,
+                                    modifier = Modifier.size(14.dp),
                                 )
                                 Text(
                                     "${hit.repoFull} #${hit.number} · ${hit.user?.login ?: "GitHub"}",
                                     fontSize = 12.sp, color = secondaryText, maxLines = 1,
                                     modifier = Modifier.weight(1f),
                                 )
-                                Text("💬 ${hit.comments}", fontSize = 12.sp, color = secondaryText)
+                                CommentCount(hit.comments)
                             }
                         }
-                        HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                        HorizontalDivider(color = hairline, thickness = 0.5.dp)
                     }
                     item { SearchFooter(loading, error, more, issues.isNotEmpty(), retryLoad) { loadNext() } }
                 }
@@ -693,7 +696,7 @@ private fun HotWords(words: List<String>, onPick: (String) -> Unit) {
                     .clip(RoundedCornerShape(50))
                     .background(paper)
                     .clickable { onPick(word) }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
             )
         }
     }
@@ -704,8 +707,8 @@ private fun HotWords(words: List<String>, onPick: (String) -> Unit) {
 private fun SuggestionRow(avatar: String, title: String, subtitle: String, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Box(
             Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(mist),
@@ -735,11 +738,11 @@ private fun FilterMenu(options: List<String>, selected: String, onSelect: (Strin
     Box {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .clickable { open = true }
-                .padding(horizontal = 11.dp, vertical = 7.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             Text(selected, fontSize = 13.sp)
             Text("▾", fontSize = 10.sp, color = secondaryText)
@@ -747,18 +750,18 @@ private fun FilterMenu(options: List<String>, selected: String, onSelect: (Strin
         DropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
-            containerColor = Color.White,
+            containerColor = paper,
         ) {
             options.forEach { option ->
                 DropdownMenuItem(
                     text = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (option == selected) Icon(
                                 Icons.Filled.Check, null, tint = pop, modifier = Modifier.size(14.dp),
                             ) else Spacer(Modifier.width(14.dp))
                             Text(
                                 option,
-                                fontWeight = if (option == selected) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = if (option == selected) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (option == selected) pop else androidx.compose.ui.graphics.Color.Unspecified,
                             )
                         }
@@ -813,7 +816,7 @@ fun ImportProjectSheet(onDismiss: () -> Unit, onOpen: (Project) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp),
         ) {
-            Text("添加 GitHub 项目", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("添加 GitHub 项目", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 "输入仓库链接或「作者/仓库名」，保存到我的收藏。",
                 fontSize = 13.sp, color = secondaryText,
@@ -823,7 +826,7 @@ fun ImportProjectSheet(onDismiss: () -> Unit, onOpen: (Project) -> Unit) {
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(mist)
-                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
             ) {
                 BasicTextField(
                     value = input,
@@ -844,7 +847,7 @@ fun ImportProjectSheet(onDismiss: () -> Unit, onOpen: (Project) -> Unit) {
                     },
                 )
             }
-            if (error != null) Text(error!!, fontSize = 12.sp, color = Color(0xFFE5484D))
+            if (error != null) Text(error!!, fontSize = 12.sp, color = pop)
             Button(
                 onClick = { submit() },
                 enabled = input.trim().isNotEmpty() && !loading,
@@ -854,7 +857,7 @@ fun ImportProjectSheet(onDismiss: () -> Unit, onOpen: (Project) -> Unit) {
                 if (loading) {
                     CircularProgressIndicator(
                         Modifier.size(16.dp), strokeWidth = 2.dp,
-                        color = Color.White,
+                        color = Accent.onColor,
                     )
                     Spacer(Modifier.width(8.dp))
                 }
@@ -873,7 +876,7 @@ fun InterestsScreen(onBack: () -> Unit, onTodo: (String) -> Unit) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 80.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(20.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -920,7 +923,7 @@ fun InterestsScreen(onBack: () -> Unit, onTodo: (String) -> Unit) {
                         .clickable {
                             Library.shared.edit { it.copy(channels = Story.channels, interests = emptyList()) }
                         }
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = 8.dp),
                 )
             }
         }

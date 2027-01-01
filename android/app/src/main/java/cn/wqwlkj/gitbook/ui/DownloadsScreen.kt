@@ -80,8 +80,8 @@ fun DownloadsScreen(onBack: () -> Unit) {
             if (tasks.isNotEmpty()) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    modifier = Modifier.clickable { confirmClear = true }.padding(horizontal = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.clickable { confirmClear = true }.padding(horizontal = 8.dp),
                 ) {
                     Icon(
                         Icons.Filled.Delete, null,
@@ -101,7 +101,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
         } else {
             LazyColumn(
                 Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(15.dp),
+                contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(ordered.size, key = { ordered[it].key }) { index ->
@@ -131,7 +131,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
                                     else -> {}
                                 }
                             }
-                            .padding(horizontal = 16.dp, vertical = 13.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -230,13 +230,13 @@ fun DownloadsScreen(onBack: () -> Unit) {
                                 },
                                 modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
                                 color = if (task.state == DownloadCenter.State.PAUSED) secondaryText else pop,
-                                trackColor = Color.Black.copy(alpha = 0.08f),
+                                trackColor = hairline,
                             )
                         } else if (task.state == DownloadCenter.State.RUNNING || task.state == DownloadCenter.State.UNPACKING) {
                             LinearProgressIndicator(
                                 modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
                                 color = pop,
-                                trackColor = Color.Black.copy(alpha = 0.08f),
+                                trackColor = hairline,
                             )
                         }
                         task.info?.takeIf {
@@ -250,7 +250,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
             Text(
                 "保存路径在 Downloads/GitBook/<repo>",
                 fontSize = 12.sp, color = secondaryText,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                 textAlign = TextAlign.Center,
             )
         }

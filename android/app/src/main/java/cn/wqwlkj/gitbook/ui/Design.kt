@@ -94,16 +94,16 @@ val secondaryText = Color(0xFF6C6C70)
 /** 正向语义色（开放/成功）：状态类颜色统一走 Design.kt 的全局 token，禁止页面里写死十六进制。 */
 val success = Color(0xFF34C759)
 
-/** iOS 系统色，用于无图卡片的渐变底色。 */
-val toneIndigo = Color(0xFF5856D6)
-val toneTeal = Color(0xFF30B0C7)
+/** 警告语义色（离线/注意）。 */
+val warning = Color(0xFFFF9500)
+
+/** 细分割线（墨色 8%）；浅色轨道底（分段控件、选中条）；图片上的压暗遮罩。 */
+val hairline = Color(0xFF1C1C1E).copy(alpha = 0.08f)
+val track = Color(0xFFE5E5EA)
+val scrim = Color(0xFF000000).copy(alpha = 0.46f)
+
+/** 无图卡片兜底也很少用到的色调（设置页色板预览沿用）。 */
 val toneBlue = Color(0xFF007AFF)
-val toneOrange = Color(0xFFFF9500)
-val tonePurple = Color(0xFFAF52DE)
-val toneMint = Color(0xFF00C7BE)
-val tonePink = Color(0xFFFF2D55)
-val toneCyan = Color(0xFF32ADE6)
-val cardTones = listOf(toneIndigo, toneTeal, toneBlue, toneOrange, tonePurple, toneMint, tonePink, toneCyan)
 
 /**
  * 相对时间显示：今天 → HH:mm；昨天 → 昨天 HH:mm；7 天内 → N天前 HH:mm；

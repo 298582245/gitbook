@@ -14,15 +14,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -46,31 +48,20 @@ fun Cover(project: Project, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Fallback(project: Project) {
-    val tone = cardTones[project.seed % cardTones.size]
-    val tone2 = cardTones[(project.seed + 3) % cardTones.size]
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(mist)) {
         val w = maxWidth
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            paper.copy(alpha = 1f),
-                            tone.copy(alpha = 0.18f),
-                            tone2.copy(alpha = 0.30f),
-                        )
-                    )
-                )
+            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
         ) {
             Avatar(project, w * 0.32f)
-            Spacer(Modifier.height(11.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 text = project.name,
-                fontSize = (w.value * 0.135).sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontSize = (w.value * 0.12).sp,
+                fontWeight = FontWeight.SemiBold,
+                color = ink,
                 maxLines = 1,
             )
         }
@@ -92,16 +83,16 @@ fun ProjectCard(project: Project, onClick: () -> Unit) {
             project.stargazersCount?.let { stars ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(7.dp)
+                        .padding(8.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(Color.Black.copy(alpha = 0.46f))
-                        .padding(horizontal = 7.dp, vertical = 4.dp)
+                        .background(scrim)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    Text("★", fontSize = 9.sp, color = Color.White)
-                    Text(stars.stars, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Icon(Icons.Filled.Star, null, tint = paper, modifier = Modifier.size(10.dp))
+                    Text(stars.stars, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = paper)
                 }
             }
         }
@@ -111,17 +102,17 @@ fun ProjectCard(project: Project, onClick: () -> Unit) {
             fontWeight = FontWeight.SemiBold,
             lineHeight = 20.sp,
             maxLines = 2,
-            modifier = Modifier.padding(horizontal = 10.dp).padding(top = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp).padding(top = 8.dp),
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .padding(start = 10.dp, end = 3.dp, top = 6.dp, bottom = 5.dp)
+                .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 4.dp)
                 .fillMaxWidth()
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 Avatar(project, 19.dp)
@@ -141,15 +132,15 @@ fun ProjectCard(project: Project, onClick: () -> Unit) {
 fun WaterfallGroup(group: List<Project>, onOpen: (Project) -> Unit) {
     val (left, right) = remember(group) { splitColumns(group) }
     Row(
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(7.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.weight(1f)
         ) { left.forEach { ProjectCard(it, onClick = { onOpen(it) }) } }
         Column(
-            verticalArrangement = Arrangement.spacedBy(7.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.weight(1f)
         ) { right.forEach { ProjectCard(it, onClick = { onOpen(it) }) } }
     }
@@ -170,6 +161,24 @@ private fun splitColumns(items: List<Project>): Pair<List<Project>, List<Project
         }
     }
     return left to right
+}
+
+/** 评论数：线性评论图标 + 数字，替代 emoji 计数。 */
+@Composable
+fun CommentCount(count: Int, modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier,
+    ) {
+        Icon(
+            Icons.Outlined.ChatBubbleOutline,
+            contentDescription = "评论",
+            tint = secondaryText,
+            modifier = Modifier.size(13.dp),
+        )
+        Text("$count", fontSize = 12.sp, color = secondaryText)
+    }
 }
 
 /** 错误提示 + 重试，对应 Swift 的 ErrorLine。 */

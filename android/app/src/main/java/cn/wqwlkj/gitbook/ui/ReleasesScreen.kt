@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -97,14 +98,20 @@ fun ReleasesScreen(
                         Column(
                             Modifier.fillMaxWidth().clickable {
                                 onPush(Route.ReleaseDetail(project, release.tagName))
-                            }.padding(horizontal = 17.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            }.padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "🏷 ${release.tagName}", fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(Icons.Outlined.LocalOffer, null, tint = secondaryText, modifier = Modifier.size(13.dp))
+                                    Text(
+                                        release.tagName, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                    )
+                                }
                                 if (release.prerelease) {
                                     Spacer(Modifier.width(7.dp))
                                     Text(
@@ -112,17 +119,17 @@ fun ReleasesScreen(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(5.dp))
                                             .background(pop.copy(alpha = 0.1f))
-                                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                                            .padding(horizontal = 4.dp, vertical = 2.dp),
                                     )
                                 }
                                 Spacer(Modifier.weight(1f))
-                                Text("›", fontSize = 16.sp, color = Color.Black.copy(alpha = 0.25f))
+                                Text("›", fontSize = 16.sp, color = secondaryText)
                             }
                             Text(
                                 buildString {
                                     append(release.title)
                                     release.assets.takeIf { it.isNotEmpty() }?.let {
-                                        append("  ·  📎 ${it.size}")
+                                        append("  ·  附件 ${it.size}")
                                     }
                                     append("  ·  ")
                                     append(releaseDate(release.sortTime))
@@ -131,8 +138,8 @@ fun ReleasesScreen(
                             )
                         }
                         HorizontalDivider(
-                            Modifier.padding(start = 17.dp),
-                            color = Color.Black.copy(alpha = 0.06f),
+                            Modifier.padding(start = 16.dp),
+                            color = hairline,
                             thickness = 0.5.dp,
                         )
                     }
@@ -142,7 +149,7 @@ fun ReleasesScreen(
         Text(
             "在 GitHub 打开 ↗", fontSize = 12.sp, color = pop,
             modifier = Modifier
-                .padding(horizontal = 17.dp, vertical = 8.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
                 .clickable { openWeb("${project.web}/releases") },
         )
     }
@@ -189,7 +196,7 @@ fun ReleaseDetailScreen(
         // tag 选择器（与源码页分支下拉同款交互）
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
             Box {
                 Row(
@@ -198,18 +205,19 @@ fun ReleaseDetailScreen(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .clickable(enabled = releases.size > 1) { menuOpen = true }
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
+                    Icon(Icons.Outlined.LocalOffer, null, tint = secondaryText, modifier = Modifier.size(13.dp))
                     Text(
-                        "🏷 ${selected.ifEmpty { "—" }}",
-                        fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        selected.ifEmpty { "—" },
+                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     )
                     if (releases.size > 1) Text("▾", fontSize = 10.sp, color = secondaryText)
                 }
                 DropdownMenu(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
-                    containerColor = Color.White,
+                    containerColor = paper,
                 ) {
                     releases.forEach { item ->
                         DropdownMenuItem(
@@ -222,7 +230,7 @@ fun ReleaseDetailScreen(
                                     Text(
                                         item.tagName + if (item.prerelease) "（预发布）" else "",
                                         fontSize = 13.sp, maxLines = 1,
-                                        fontWeight = if (item.tagName == selected) FontWeight.Bold else FontWeight.Normal,
+                                        fontWeight = if (item.tagName == selected) FontWeight.SemiBold else FontWeight.Normal,
                                         color = if (item.tagName == selected) pop else Color.Unspecified,
                                     )
                                 }
@@ -237,7 +245,7 @@ fun ReleaseDetailScreen(
                 "⤓ 源码 ZIP", fontSize = 12.sp, color = pop,
                 modifier = Modifier.clickable {
                     DownloadCenter.zip(project, release?.target ?: selected)
-                }.padding(horizontal = 6.dp),
+                }.padding(horizontal = 8.dp),
             )
         }
 
@@ -256,12 +264,12 @@ fun ReleaseDetailScreen(
                     Text("找不到这个 Tag 的 Release。", fontSize = 14.sp, color = secondaryText)
                 }
                 else -> LazyColumn(
-                    contentPadding = PaddingValues(17.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     item {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(release.title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text(release.title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                             if (release.prerelease) {
                                 Spacer(Modifier.width(8.dp))
                                 Text(
@@ -269,7 +277,7 @@ fun ReleaseDetailScreen(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(5.dp))
                                         .background(pop.copy(alpha = 0.1f))
-                                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                                        .padding(horizontal = 4.dp, vertical = 2.dp),
                                 )
                             }
                         }
@@ -294,7 +302,7 @@ fun ReleaseDetailScreen(
                         )
                     }
                     if (release.assets.isNotEmpty()) {
-                        item { HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp) }
+                        item { HorizontalDivider(color = hairline, thickness = 0.5.dp) }
                         item { Text("附件 ${release.assets.size}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
                         items(release.assets.size) { index ->
                             val asset = release.assets[index]
@@ -302,7 +310,7 @@ fun ReleaseDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                             ) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(asset.name, fontSize = 14.sp, maxLines = 2)
                                     Text(
                                         "${DownloadCenter.bytesText(asset.size)}  ·  ${asset.downloadCount} 次下载",
@@ -320,11 +328,11 @@ fun ReleaseDetailScreen(
                                                 android.widget.Toast.LENGTH_SHORT,
                                             ).show()
                                         }
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
                                 )
                             }
                             HorizontalDivider(
-                                color = Color.Black.copy(alpha = 0.06f), thickness = 0.5.dp,
+                                color = hairline, thickness = 0.5.dp,
                             )
                         }
                     }

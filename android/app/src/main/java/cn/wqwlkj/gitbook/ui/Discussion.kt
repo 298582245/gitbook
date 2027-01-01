@@ -16,7 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
@@ -53,14 +57,14 @@ import cn.wqwlkj.gitbook.data.userMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** 议题状态标记：开放为绿色圆点，已关闭为紫色对勾（与 PR 的绿色/红色区分开）。 */
+/** 议题状态标记：开放为绿色空心圆，已关闭为主题色对勾（与 PR 的绿色/红色区分开）。 */
 @Composable
 private fun IssueStateMark(closed: Boolean) {
-    Text(
-        if (closed) "✓" else "○",
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Bold,
-        color = if (closed) pop else success,
+    Icon(
+        if (closed) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+        contentDescription = if (closed) "已关闭" else "开放",
+        tint = if (closed) pop else success,
+        modifier = Modifier.size(14.dp),
     )
 }
 
@@ -110,7 +114,7 @@ fun Discussion(project: Project, onPush: (Route) -> Unit, openWeb: (String) -> U
         }
         when {
             !hasIssues -> Text("此仓库未开启 Issues。", fontSize = 14.sp, color = secondaryText)
-            loading -> Box(Modifier.fillMaxWidth().padding(14.dp), contentAlignment = Alignment.Center) {
+            loading -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
             }
             failure != null -> ErrorLine(failure!!) { revision += 1 }
@@ -119,12 +123,12 @@ fun Discussion(project: Project, onPush: (Route) -> Unit, openWeb: (String) -> U
                 issues.take(if (expanded) 30 else 4).forEach { issue ->
                     Column(
                         Modifier.fillMaxWidth().clickable { onPush(Route.Thread(project, issue)) },
-                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(issue.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             IssueStateMark(issue.closed)
                             Text(
@@ -137,10 +141,10 @@ fun Discussion(project: Project, onPush: (Route) -> Unit, openWeb: (String) -> U
                                 fontSize = 12.sp, color = secondaryText,
                             )
                             Spacer(Modifier.weight(1f))
-                            Text("💬 ${issue.comments}", fontSize = 12.sp, color = secondaryText)
+                            CommentCount(issue.comments)
                         }
                     }
-                    HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                    HorizontalDivider(color = hairline, thickness = 0.5.dp)
                 }
                 if (issues.size > 4) {
                     Text(
@@ -336,20 +340,20 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 3.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         ) {
             listOf("开放", "已关闭", "全部").forEach { option ->
                 val active = option == session.filter
                 Text(
                     option,
                     fontSize = 12.sp,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (active) Accent.onColor else secondaryText,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(if (active) pop else mist)
                         .clickable { if (!active) session.filter = option }
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
                 )
             }
         }
@@ -365,27 +369,27 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
                     failure != null -> ErrorLine(failure!!) { revision += 1 }
                     session.tab == "议题" && session.issues.isEmpty() -> Text(
                         "${emptyLabel}议题。", fontSize = 14.sp, color = secondaryText,
-                        modifier = Modifier.padding(17.dp),
+                        modifier = Modifier.padding(16.dp),
                     )
                     session.tab != "议题" && session.pulls.isEmpty() -> Text(
                         "$emptyLabel Pull Requests。", fontSize = 14.sp, color = secondaryText,
-                        modifier = Modifier.padding(17.dp),
+                        modifier = Modifier.padding(16.dp),
                     )
                     else -> LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 17.dp, vertical = 13.dp),
-                        verticalArrangement = Arrangement.spacedBy(11.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (session.tab == "议题") {
                             items(count = session.issues.size, key = { session.issues[it].number }) { i ->
                                 val issue = session.issues[i]
                                 Column(
                                     Modifier.fillMaxWidth().clickable { onPush(Route.Thread(project, issue)) },
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Text(issue.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3)
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         IssueStateMark(issue.closed)
                                         Text(
                                             buildString {
@@ -395,20 +399,20 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
                                             fontSize = 12.sp, color = secondaryText,
                                         )
                                         Spacer(Modifier.weight(1f))
-                                        Text("💬 ${issue.comments}", fontSize = 12.sp, color = secondaryText)
+                                        CommentCount(issue.comments)
                                     }
                                 }
-                                HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                                HorizontalDivider(color = hairline, thickness = 0.5.dp)
                             }
                         } else {
                             items(count = session.pulls.size, key = { session.pulls[it].number }) { i ->
                                 val pr = session.pulls[i]
                                 Column(
                                     Modifier.fillMaxWidth().clickable { onPush(Route.PullRequest(project, pr.number)) },
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Text(pr.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3)
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text("⇄", fontSize = 12.sp, color = pr.statusColor)
                                         Text(
                                             buildString {
@@ -424,7 +428,7 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
                                         )
                                     }
                                 }
-                                HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                                HorizontalDivider(color = hairline, thickness = 0.5.dp)
                             }
                         }
                         item {
@@ -567,16 +571,16 @@ fun ThreadScreen(
         ) {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(17.dp),
+                contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                item { Text(tbox.tr(live.title ?: ""), fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                item { Text(tbox.tr(live.title ?: ""), fontSize = 20.sp, fontWeight = FontWeight.SemiBold) }
                 pr?.let { p ->
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text("⇄", fontSize = 13.sp, color = p.statusColor)
                                 Text(p.status, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.statusColor)
@@ -585,7 +589,7 @@ fun ThreadScreen(
                                     fontSize = 12.sp, color = secondaryText,
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text("+${p.additions}", fontSize = 12.sp, color = success)
                                 Text("−${p.deletions}", fontSize = 12.sp, color = pop)
                                 Text("${p.changedFiles} 个文件变更", fontSize = 12.sp, color = secondaryText)
@@ -607,7 +611,7 @@ fun ThreadScreen(
                                 ) {
                                     Picture(u.avatar, Modifier.fillMaxSize(), limit = 80)
                                 }
-                                Text(u.login, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = secondaryText)
+                                Text(u.login, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = secondaryText)
                             }
                         }
                         live.createdAt?.takeIf { it.isNotBlank() }?.let {
@@ -628,9 +632,9 @@ fun ThreadScreen(
                         val x = linked[i]
                         Column(
                             Modifier.fillMaxWidth().clickable { onPush(Route.PullRequest(project, x.number)) },
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
                                     "⇄ #${x.number}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                                     color = if (x.state == "closed") pop else success,
@@ -643,7 +647,7 @@ fun ThreadScreen(
                             }
                             Text(x.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3)
                         }
-                        HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                        HorizontalDivider(color = hairline, thickness = 0.5.dp)
                     }
                 }
                 item {
@@ -652,7 +656,7 @@ fun ThreadScreen(
                         modifier = Modifier.clickable { openWeb(live.htmlUrl) },
                     )
                 }
-                item { HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp) }
+                item { HorizontalDivider(color = hairline, thickness = 0.5.dp) }
                 item { Text("评论", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
                 items(replies.size) { index ->
                     val reply = replies[index]
@@ -699,14 +703,14 @@ fun ThreadScreen(
                             Text(
                                 reply.user?.login ?: "GitHub",
                                 fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.clickable(enabled = reply.user != null) {
                                     reply.user?.let { onPush(Route.Author(it)) }
                                 },
                             )
                             Text(
                                 when {
-                                    trBusy -> "译…"
+                                    trBusy -> "翻译中"
                                     commentTr != null -> "原文"
                                     else -> "译"
                                 },
@@ -725,12 +729,12 @@ fun ThreadScreen(
                             // 原文/译文统一按 Markdown 渲染（翻译走行级结构保留）；选中复制由 MarkdownBody 内部处理
                             MarkdownBody(commentTr ?: reply.text, onLink = withUserLinks(onPush, openWeb), repoFull = project.fullName)
                         }
-                        HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                        HorizontalDivider(color = hairline, thickness = 0.5.dp)
                     }
                 }
                 when {
                     loading -> item {
-                        Box(Modifier.fillMaxWidth().padding(10.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         }
                     }
@@ -738,27 +742,27 @@ fun ThreadScreen(
                     more -> item {
                         Text(
                             "加载更多评论", fontSize = 14.sp, color = pop,
-                            modifier = Modifier.clickable { scope.launch { loadNow(page) } }.padding(6.dp),
+                            modifier = Modifier.clickable { scope.launch { loadNow(page) } }.padding(8.dp),
                         )
                     }
                     replies.isEmpty() -> item { Text("还没有评论", fontSize = 14.sp, color = secondaryText) }
                 }
             }
         }
-        HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+        HorizontalDivider(color = hairline, thickness = 0.5.dp)
         when {
             live.locked || project.archived == true -> Text(
                 "议题已锁定或仓库已归档", fontSize = 12.sp,
-                modifier = Modifier.fillMaxWidth().padding(14.dp), textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(16.dp), textAlign = TextAlign.Center,
             )
             data.account == null -> Text(
-                "连接 GitHub 后发表评论", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = pop,
-                modifier = Modifier.fillMaxWidth().clickable { onNeedLogin() }.padding(14.dp),
+                "连接 GitHub 后发表评论", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = pop,
+                modifier = Modifier.fillMaxWidth().clickable { onNeedLogin() }.padding(16.dp),
                 textAlign = TextAlign.Center,
             )
             else -> Column {
                 sendError?.let {
-                    Text(it, fontSize = 12.sp, color = pop, modifier = Modifier.padding(horizontal = 14.dp))
+                    Text(it, fontSize = 12.sp, color = pop, modifier = Modifier.padding(horizontal = 16.dp))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(12.dp)) {
                     OutlinedTextField(
@@ -769,7 +773,7 @@ fun ThreadScreen(
                         maxLines = 4,
                     )
                     Text(
-                        "发送", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        "发送", fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                         color = if (draft.trimmed.isEmpty() || sending || more || loading) secondaryText else pop,
                         modifier = Modifier
                             .clickable(

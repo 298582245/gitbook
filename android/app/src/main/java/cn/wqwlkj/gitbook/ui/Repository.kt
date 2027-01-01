@@ -24,6 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
@@ -178,7 +181,7 @@ private fun FileListContent(
     Column(Modifier.fillMaxSize()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
             Box {
                 Row(
@@ -187,7 +190,7 @@ private fun FileListContent(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .clickable(enabled = branchNames.size > 1) { branchMenu = true }
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     Text(
                         "⑂ ${branch.ifEmpty { project.defaultBranch ?: "HEAD" }}",
@@ -204,7 +207,7 @@ private fun FileListContent(
                             text = {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     if (name == branch) Icon(
                                         Icons.Filled.Check, null, tint = pop, modifier = Modifier.size(14.dp),
@@ -219,19 +222,19 @@ private fun FileListContent(
             }
             Text(
                 "/" + path, fontSize = 12.sp, color = secondaryText, maxLines = 1,
-                modifier = Modifier.padding(start = 6.dp).weight(1f),
+                modifier = Modifier.padding(start = 8.dp).weight(1f),
             )
             Text(
                 "⤓ ZIP",
                 fontSize = 12.sp, color = pop,
-                modifier = Modifier.clickable { downloadZip() }.padding(horizontal = 6.dp),
+                modifier = Modifier.clickable { downloadZip() }.padding(horizontal = 8.dp),
             )
             Text("${shown.size} 项", fontSize = 12.sp, color = secondaryText)
         }
         zipHint?.let {
             Text(
                 it, fontSize = 11.sp, color = secondaryText,
-                modifier = Modifier.padding(horizontal = 18.dp).padding(bottom = 4.dp),
+                modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 4.dp),
             )
         }
         if (files.size >= 8) {
@@ -240,7 +243,7 @@ private fun FileListContent(
                 onValueChange = { term = it },
                 placeholder = { Text("筛选本层文件", fontSize = 14.sp) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp).padding(bottom = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
             )
         }
         Box(Modifier.weight(1f)) {
@@ -278,10 +281,10 @@ private fun FileListContent(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { onPush(Route.RepoFile(project, file, branch)) }
-                                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                                    .padding(horizontal = 20.dp, vertical = 12.dp),
                             ) {
                                 if (file.folder) {
-                                    Text("📁", fontSize = 16.sp)
+                                    Icon(Icons.Outlined.Folder, null, tint = secondaryText, modifier = Modifier.size(18.dp))
                                 } else {
                                     FileLangBadge(file.name, file.image)
                                 }
@@ -296,8 +299,8 @@ private fun FileListContent(
                                 }
                             }
                             HorizontalDivider(
-                                Modifier.padding(start = 18.dp),
-                                color = Color.Black.copy(alpha = 0.06f),
+                                Modifier.padding(start = 20.dp),
+                                color = hairline,
                                 thickness = 0.5.dp,
                             )
                         }
@@ -361,8 +364,8 @@ private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?
     Column(Modifier.fillMaxSize()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(15.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(44.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(44.dp),
         ) {
             if (content.isNotEmpty() && markdown) {
                 Text(
@@ -397,7 +400,7 @@ private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?
                             "${(current.downloaded * 100 / current.total).coerceIn(0, 100)}%"
                         running -> "下载中…"
                         current?.state == cn.wqwlkj.gitbook.data.DownloadCenter.State.PAUSED -> "继续下载"
-                        current?.state == cn.wqwlkj.gitbook.data.DownloadCenter.State.DONE -> "已保存 ✓"
+                        current?.state == cn.wqwlkj.gitbook.data.DownloadCenter.State.DONE -> "已保存"
                         current?.state == cn.wqwlkj.gitbook.data.DownloadCenter.State.FAILED -> "重试"
                         else -> "下载"
                     },
@@ -422,7 +425,7 @@ private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?
                 },
             )
         }
-        HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+        HorizontalDivider(color = hairline, thickness = 0.5.dp)
         Box(Modifier.weight(1f)) {
             when {
                 message != null -> Column(Modifier.fillMaxSize()) {
@@ -440,7 +443,7 @@ private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?
                     )
                 }
                 content.isNotEmpty() && markdown && !source -> Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(17.dp),
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 ) {
                     val mdBranch = branch ?: project.defaultBranch ?: "HEAD"
                     val rawBase = "https://raw.githubusercontent.com/${project.fullName}/$mdBranch/"
@@ -477,7 +480,7 @@ private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                         .background(mist)
-                        .padding(14.dp),
+                        .padding(16.dp),
                 ) {
                     androidx.compose.foundation.text.selection.SelectionContainer {
                         val shown = tbox.tr(content)
@@ -535,7 +538,7 @@ private fun CommitsContent(project: Project, onPush: (Route) -> Unit) {
         onRefresh = { loadCommits() },
         modifier = Modifier.fillMaxSize(),
     ) {
-        LazyColumn(Modifier.fillMaxSize().background(mist), contentPadding = PaddingValues(15.dp)) {
+        LazyColumn(Modifier.fillMaxSize().background(mist), contentPadding = PaddingValues(16.dp)) {
             item {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -549,7 +552,7 @@ private fun CommitsContent(project: Project, onPush: (Route) -> Unit) {
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .clickable(enabled = branchNames.size > 1) { branchMenu = true }
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
                         ) {
                             Text(
                                 "⑂ ${branch.ifEmpty { project.defaultBranch ?: "HEAD" }}",
@@ -566,7 +569,7 @@ private fun CommitsContent(project: Project, onPush: (Route) -> Unit) {
                                     text = {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
                                             if (name == branch) Icon(
                                                 Icons.Filled.Check, null, tint = pop, modifier = Modifier.size(14.dp),
@@ -594,8 +597,8 @@ private fun CommitsContent(project: Project, onPush: (Route) -> Unit) {
                         .padding(vertical = 4.dp)
                         .background(paper, RoundedCornerShape(12.dp))
                         .clickable { onPush(Route.CommitDetail(project, entry.sha, entry.commit.message)) }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
                         entry.commit.message.lineSequence().firstOrNull() ?: "",
@@ -680,12 +683,12 @@ private fun langStyle(name: String): LangStyle? = when (
 @Composable
 private fun FileLangBadge(name: String, image: Boolean) {
     if (image) {
-        Text("🖼", fontSize = 16.sp)
+        Icon(Icons.Outlined.Image, null, tint = secondaryText, modifier = Modifier.size(18.dp))
         return
     }
     val style = langStyle(name)
     if (style == null) {
-        Text("📄", fontSize = 16.sp)
+        Icon(Icons.Outlined.Description, null, tint = secondaryText, modifier = Modifier.size(18.dp))
         return
     }
     // 浅色底配深字、深色底配白字
@@ -696,14 +699,14 @@ private fun FileLangBadge(name: String, image: Boolean) {
             .clip(RoundedCornerShape(5.dp))
             .background(c)
             .widthIn(min = 30.dp)
-            .padding(horizontal = 5.dp, vertical = 3.dp),
+            .padding(horizontal = 4.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             style.label,
             fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (bright) Color(0xFF24292F) else Color.White,
+            fontWeight = FontWeight.SemiBold,
+            color = if (bright) ink else paper,
             maxLines = 1,
         )
     }

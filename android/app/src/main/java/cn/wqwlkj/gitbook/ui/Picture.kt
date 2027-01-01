@@ -60,7 +60,7 @@ fun Avatar(project: Project, size: Dp) {
         Text(
             text = project.author.take(1).uppercase(),
             fontSize = (size.value * 0.52).sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.align(Alignment.Center),
         )
         val source = if (project.story != null) "a-${project.name}.png" else project.avatar

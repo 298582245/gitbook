@@ -87,10 +87,10 @@ fun CollectionScreen(kind: String, onBack: () -> Unit, onPush: (Route) -> Unit, 
                                 .fillMaxWidth()
                                 .background(paper)
                                 .clickable { onPush(Route.Detail(p)) }
-                                .padding(horizontal = 16.dp, vertical = 11.dp),
-                            verticalArrangement = Arrangement.spacedBy(9.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Avatar(p, 26.dp)
                                 Text(p.fullName, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                             }
@@ -104,7 +104,7 @@ fun CollectionScreen(kind: String, onBack: () -> Unit, onPush: (Route) -> Unit, 
                     }
                     if (index < projects.lastIndex) {
                         HorizontalDivider(
-                            color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp,
+                            color = hairline, thickness = 0.5.dp,
                             modifier = Modifier.padding(start = 16.dp),
                         )
                     }
@@ -160,7 +160,7 @@ fun FollowingScreen(onBack: () -> Unit, onPush: (Route) -> Unit, onTodo: (String
                     }
                     if (index < authors.lastIndex) {
                         HorizontalDivider(
-                            color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp,
+                            color = hairline, thickness = 0.5.dp,
                             modifier = Modifier.padding(start = 16.dp),
                         )
                     }
@@ -179,7 +179,7 @@ private fun AuthorRow(account: Account, onClick: () -> Unit) {
             .fillMaxWidth()
             .background(paper)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         AccountBadge(account, 32.dp)
         Text(account.login, fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -243,12 +243,12 @@ fun AuthorScreen(author: Account, onBack: () -> Unit, onPush: (Route) -> Unit, o
 
     Column(Modifier.fillMaxSize().background(mist)) {
         Column(
-            Modifier.fillMaxWidth().background(paper).padding(18.dp),
+            Modifier.fillMaxWidth().background(paper).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AccountBadge(who, 54.dp)
-                Text(who.login, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(who.login, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Spacer(Modifier.weight(1f))
                 FollowChip(who.login, data, onTodo)
             }
@@ -256,7 +256,7 @@ fun AuthorScreen(author: Account, onBack: () -> Unit, onPush: (Route) -> Unit, o
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 7.dp, end = 7.dp, top = 6.dp, bottom = 10.dp),
+            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 12.dp),
         ) {
             items((items.size + 11) / 12) { index ->
                 WaterfallGroup(items.drop(index * 12).take(12), onOpen = { onPush(Route.Detail(it)) })

@@ -110,7 +110,7 @@ fun FollowingTimeline(onPush: (Route) -> Unit) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 10.dp),
+                contentPadding = PaddingValues(bottom = 12.dp),
             ) {
                 item { SyncStatusLine(onPush, reload = { scope.launch { Library.shared.syncFollowing() } }) }
                 if (names.isNotEmpty()) {
@@ -141,7 +141,7 @@ fun FollowingTimeline(onPush: (Route) -> Unit) {
 private fun ConnectFollowing(onLogin: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp).padding(top = 90.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp).padding(top = 92.dp),
     ) {
         Box(
             Modifier.size(76.dp).clip(CircleShape).background(pop.copy(alpha = 0.09f)),
@@ -150,7 +150,7 @@ private fun ConnectFollowing(onLogin: () -> Unit) {
             Icon(Icons.Filled.People, null, tint = pop, modifier = Modifier.size(31.dp))
         }
         Spacer(Modifier.height(16.dp))
-        Text("看看你关注的作者", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text("看看你关注的作者", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
         Text(
             "连接 GitHub 后，在这里查看你关注的作者和他们最近更新的公开项目。",
@@ -161,7 +161,7 @@ private fun ConnectFollowing(onLogin: () -> Unit) {
         Button(
             onClick = onLogin,
             shape = RoundedCornerShape(50),
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = 8.dp),
         ) {
             Text("去授权登录", fontWeight = FontWeight.SemiBold)
         }
@@ -187,7 +187,7 @@ private fun SyncStatusLine(onPush: (Route) -> Unit, reload: () -> Unit) {
         }
         failure != null -> Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxWidth().background(paper).padding(16.dp),
         ) {
             Text(failure!!, fontSize = 13.sp, color = secondaryText, textAlign = TextAlign.Center)
@@ -210,7 +210,7 @@ private fun SyncStatusLine(onPush: (Route) -> Unit, reload: () -> Unit) {
 @Composable
 private fun AuthorStrip(data: cn.wqwlkj.gitbook.data.LibraryData, onPush: (Route) -> Unit) {
     Column(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxWidth().background(paper).padding(vertical = 12.dp),
     ) {
         Row(
@@ -226,12 +226,12 @@ private fun AuthorStrip(data: cn.wqwlkj.gitbook.data.LibraryData, onPush: (Route
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
         ) {
             data.following.forEach { author ->
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.width(60.dp).clickable {
                         onPush(Route.Author(author))
                     },

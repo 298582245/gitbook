@@ -167,13 +167,13 @@ fun UpdateDialog() {
         text = {
             // 发布说明长时弹窗限高约 0.65 屏：只有说明区滚动，下载进度固定在底部不随内容滚走
             Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.heightIn(
                     max = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.65f,
                 ),
             ) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 ) {
                     if (force) {

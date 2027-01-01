@@ -93,6 +93,9 @@ import cn.wqwlkj.gitbook.ui.SavedScreen
 import cn.wqwlkj.gitbook.ui.SearchScreen
 import cn.wqwlkj.gitbook.ui.ThreadScreen
 import cn.wqwlkj.gitbook.ui.IssuesHubScreen
+import cn.wqwlkj.gitbook.ui.Accent
+import cn.wqwlkj.gitbook.ui.hairline
+import cn.wqwlkj.gitbook.ui.ink
 import cn.wqwlkj.gitbook.ui.mist
 import cn.wqwlkj.gitbook.ui.paper
 import cn.wqwlkj.gitbook.ui.pop
@@ -306,7 +309,7 @@ private fun Shell() {
                     }
                 }
             }
-            HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+            HorizontalDivider(color = hairline, thickness = 0.5.dp)
             BottomBar(SectionTab.valueOf(tab)) { item ->
                 if (item == SectionTab.ADD) {
                     showImport = true
@@ -502,12 +505,12 @@ private fun BrowserPickerDialog(
                         Text(
                             cn.wqwlkj.gitbook.data.BrowserOpener.label(info),
                             fontSize = 15.sp,
-                            color = if (selected) pop else Color.Black.copy(alpha = 0.85f),
+                            color = if (selected) pop else ink,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         )
                     }
                 }
-                HorizontalDivider(color = Color.Black.copy(alpha = 0.08f))
+                HorizontalDivider(color = hairline)
                 val askSelected = currentPkg == "__ask"
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -545,7 +548,7 @@ private fun BrowserPickerDialog(
 @Composable
 private fun BottomBar(current: SectionTab, onSelect: (SectionTab) -> Unit) {
     Column(Modifier.background(paper).navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().height(53.dp).padding(horizontal = 3.dp)) {
+        Row(Modifier.fillMaxWidth().height(53.dp).padding(horizontal = 4.dp)) {
             SectionTab.entries.forEach { item ->
                 val active = item == current
                 Box(
@@ -564,12 +567,12 @@ private fun BottomBar(current: SectionTab, onSelect: (SectionTab) -> Unit) {
                                 .background(pop),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Filled.Add, null, tint = Color.White, modifier = Modifier.size(23.dp))
+                            Icon(Icons.Filled.Add, null, tint = Accent.onColor, modifier = Modifier.size(23.dp))
                         }
                     } else {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Icon(
                                 when (item) {
@@ -580,14 +583,14 @@ private fun BottomBar(current: SectionTab, onSelect: (SectionTab) -> Unit) {
                                     SectionTab.ADD -> Icons.Filled.Add
                                 },
                                 null,
-                                tint = if (active) pop else Color.Black.copy(alpha = 0.82f),
+                                tint = if (active) pop else ink,
                                 modifier = Modifier.size(21.dp),
                             )
                             Text(
                                 item.label,
                                 fontSize = 11.sp,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (active) pop else Color.Black.copy(alpha = 0.82f),
+                                color = if (active) pop else ink,
                             )
                         }
                     }

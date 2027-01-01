@@ -60,19 +60,19 @@ fun ProfileScreen(onPush: (Route) -> Unit, onTodo: (String) -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         TitleBar("我的")
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(15.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
             item {
-                Column(Modifier.clip(RoundedCornerShape(20.dp)).background(paper).padding(18.dp)) {
+                Column(Modifier.clip(RoundedCornerShape(20.dp)).background(paper).padding(20.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(13.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.clickable { onPush(Route.Account) },
                     ) {
                         AccountBadge(data.account, 62.dp)
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 data.account?.login ?: "连接 GitHub",
-                                fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                                fontSize = 19.sp, fontWeight = FontWeight.SemiBold,
                             )
                             Text(
                                 if (data.account == null) "同步关注、管理 Star 和参与讨论" else "已连接 GitHub",
@@ -100,7 +100,7 @@ fun ProfileScreen(onPush: (Route) -> Unit, onTodo: (String) -> Unit) {
                             }
                         }
                         if (index < menuRows.lastIndex)
-                            HorizontalDivider(Modifier.padding(start = 54.dp), color = Color.Black.copy(alpha = 0.08f))
+                            HorizontalDivider(Modifier.padding(start = 56.dp), color = hairline)
                     }
                 }
                 Spacer(Modifier.height(15.dp))
@@ -114,7 +114,7 @@ fun ProfileScreen(onPush: (Route) -> Unit, onTodo: (String) -> Unit) {
                             }
                         }
                         if (index < prefRows.lastIndex)
-                            HorizontalDivider(Modifier.padding(start = 54.dp), color = Color.Black.copy(alpha = 0.08f))
+                            HorizontalDivider(Modifier.padding(start = 56.dp), color = hairline)
                     }
                 }
             }
@@ -127,11 +127,11 @@ private fun androidx.compose.foundation.layout.RowScope.CountLink(
     label: String, number: Int, modifier: Modifier = Modifier, onClick: () -> Unit,
 ) {
     Column(
-        modifier.clickable(onClick = onClick).padding(vertical = 6.dp),
+        modifier.clickable(onClick = onClick).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("$number", fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text("$number", fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
         Text(label, fontSize = 13.sp, color = secondaryText)
     }
 }
@@ -140,16 +140,16 @@ private fun androidx.compose.foundation.layout.RowScope.CountLink(
 private fun MenuRow(row: ProfileRow, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxWidth().height(54.dp).clickable(onClick = onClick).padding(horizontal = 16.dp),
     ) {
         Icon(
             row.icon, row.name,
-            tint = pop,
-            modifier = Modifier.size(21.dp),
+            tint = secondaryText,
+            modifier = Modifier.size(20.dp),
         )
         Text(row.name, fontSize = 15.sp)
         Spacer(Modifier.weight(1f))
-        Text("›", fontSize = 18.sp, color = Color.Black.copy(alpha = 0.25f))
+        Text("›", fontSize = 18.sp, color = secondaryText)
     }
 }

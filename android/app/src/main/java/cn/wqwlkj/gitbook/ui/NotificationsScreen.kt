@@ -50,9 +50,9 @@ fun NotificationsScreen(onBack: () -> Unit, onPush: (Route) -> Unit) {
         if (entries.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    "还没有通知记录。\n点亮仓库或议题页的 🔔 后，\n新动态会出现在这里。",
+                    "还没有通知记录。\n点亮仓库或议题页的通知后，\n新动态会出现在这里。",
                     fontSize = 14.sp, color = secondaryText, lineHeight = 22.sp,
-                    modifier = Modifier.padding(horizontal = 30.dp),
+                    modifier = Modifier.padding(horizontal = 32.dp),
                 )
             }
         } else {
@@ -84,7 +84,7 @@ fun NotificationsScreen(onBack: () -> Unit, onPush: (Route) -> Unit) {
                                     else -> Route.Detail(project)
                                 },
                             )
-                        }.padding(horizontal = 17.dp, vertical = 12.dp),
+                        }.padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (!entry.read) {
@@ -96,7 +96,7 @@ fun NotificationsScreen(onBack: () -> Unit, onPush: (Route) -> Unit) {
                             Text(
                                 entry.title,
                                 fontSize = 15.sp,
-                                fontWeight = if (!entry.read) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = if (!entry.read) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1,
                                 modifier = Modifier.weight(1f),
                             )
@@ -108,12 +108,12 @@ fun NotificationsScreen(onBack: () -> Unit, onPush: (Route) -> Unit) {
                         Text(
                             entry.text, fontSize = 13.sp, color = secondaryText,
                             lineHeight = 18.sp, maxLines = 3,
-                            modifier = Modifier.padding(top = 5.dp),
+                            modifier = Modifier.padding(top = 4.dp),
                         )
                     }
                     HorizontalDivider(
-                        Modifier.padding(start = 17.dp),
-                        color = Color.Black.copy(alpha = 0.06f), thickness = 0.5.dp,
+                        Modifier.padding(start = 16.dp),
+                        color = hairline, thickness = 0.5.dp,
                     )
                 }
             }

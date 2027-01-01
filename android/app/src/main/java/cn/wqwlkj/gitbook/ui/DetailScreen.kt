@@ -188,9 +188,9 @@ fun DetailScreen(
         // 顶栏：返回 / 头像+名字 / 关注 / 分享
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(end = 5.dp).padding(vertical = 3.dp),
+            modifier = Modifier.fillMaxWidth().padding(end = 4.dp).padding(vertical = 4.dp),
         ) {
-            Box(Modifier.padding(6.dp)) {
+            Box(Modifier.padding(8.dp)) {
                 BackButton(onBack)
             }
             Row(
@@ -201,7 +201,7 @@ fun DetailScreen(
                 },
             ) {
                 Avatar(repo, 30.dp)
-                Text(repo.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(repo.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
             Spacer(Modifier.weight(1f))
             TranslateAction(tbox) { listOf(summary.ifBlank { repo.story?.title ?: repo.name }) }
@@ -209,7 +209,7 @@ fun DetailScreen(
             Icon(
                 Icons.Filled.Language, "浏览器打开",
                 tint = pop,
-                modifier = Modifier.size(44.dp).padding(11.dp).clickable { openWeb(repo.web) },
+                modifier = Modifier.size(44.dp).padding(12.dp).clickable { openWeb(repo.web) },
             )
         }
 
@@ -233,13 +233,13 @@ fun DetailScreen(
 
                 Column(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp).padding(top = 17.dp, bottom = 35.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 36.dp),
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
                             if (summary.isBlank()) tbox.tr(repo.story?.title ?: repo.name)
                             else repo.story?.title ?: repo.name,
-                            fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp,
+                            fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 26.sp,
                         )
                         if (summary.isNotEmpty()) {
                             androidx.compose.foundation.text.selection.SelectionContainer {
@@ -247,7 +247,7 @@ fun DetailScreen(
                             }
                         }
                         if (repo.tags.isNotEmpty()) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 repo.tags.forEach { tag ->
                                     Text(
                                         "#$tag", fontSize = 13.sp, fontWeight = FontWeight.Medium,
@@ -275,7 +275,7 @@ fun DetailScreen(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(50))
                                         .background(pop)
-                                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
                                 )
                             }
                         }
@@ -300,7 +300,7 @@ fun DetailScreen(
                                         else -> confirmStar = true
                                     }
                                 }
-                                .padding(horizontal = 18.dp)
+                                .padding(horizontal = 20.dp)
                                 .height(51.dp),
                         ) {
                             Text(
@@ -316,14 +316,14 @@ fun DetailScreen(
                             }
                             Icon(
                                 Icons.Filled.Star, null,
-                                tint = if (starring == true) Color(0xFFFF9500) else secondaryText,
+                                tint = if (starring == true) warning else secondaryText,
                                 modifier = Modifier.size(22.dp),
                             )
                             Spacer(Modifier.width(7.dp))
                             Text(repo.stargazersCount?.stars ?: "—", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         }
                         starError?.let {
-                            Text(it, fontSize = 12.sp, color = pop, modifier = Modifier.padding(top = 7.dp))
+                            Text(it, fontSize = 12.sp, color = pop, modifier = Modifier.padding(top = 8.dp))
                         }
                     }
 
@@ -336,12 +336,12 @@ fun DetailScreen(
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(mist)
                                 .clickable { onPush(Route.Repo(repo, "README")) }
-                                .padding(horizontal = 18.dp)
+                                .padding(horizontal = 20.dp)
                                 .height(51.dp),
                         ) {
                             Text("阅读 README · 源码 · 动态", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.weight(1f))
-                            Text("›", fontSize = 18.sp, color = Color.Black.copy(alpha = 0.3f))
+                            Text("›", fontSize = 18.sp, color = secondaryText)
                         }
                         // Releases 胶囊（GitHub Star 行同款样式）
                         Row(
@@ -351,7 +351,7 @@ fun DetailScreen(
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(mist)
                                 .clickable { onPush(Route.Releases(repo)) }
-                                .padding(horizontal = 18.dp)
+                                .padding(horizontal = 20.dp)
                                 .height(51.dp),
                         ) {
                             Text(
@@ -363,7 +363,7 @@ fun DetailScreen(
                                 fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                             )
                             Spacer(Modifier.weight(1f))
-                            Text("›", fontSize = 18.sp, color = Color.Black.copy(alpha = 0.3f))
+                            Text("›", fontSize = 18.sp, color = secondaryText)
                         }
                         if (failure != null) {
                             TextButton(onClick = { failure = null; scope.launch { refreshWork() } }) {
@@ -378,29 +378,29 @@ fun DetailScreen(
             }
         }
 
-        HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+        HorizontalDivider(color = hairline, thickness = 0.5.dp)
         // 底栏：参与讨论 / 喜欢 / 收藏 / 分享
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(start = 15.dp, end = 7.dp, top = 4.dp, bottom = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
         ) {
             Box(
                 Modifier
                     .clip(RoundedCornerShape(50))
                     .background(mist)
                     .clickable { scope.launch { scroll.animateScrollTo(scroll.maxValue) } }
-                    .padding(horizontal = 13.dp)
+                    .padding(horizontal = 12.dp)
                     .height(37.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                Text("✏️ 参与讨论…", fontSize = 14.sp, color = secondaryText)
+                Text("参与讨论…", fontSize = 14.sp, color = secondaryText)
             }
             Spacer(Modifier.weight(1f))
             Icon(
                 if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                 "喜欢",
                 tint = if (liked) pop else ink,
-                modifier = Modifier.size(44.dp).padding(11.dp).clickable {
+                modifier = Modifier.size(44.dp).padding(12.dp).clickable {
                     Library.shared.like(repo)
                     android.widget.Toast.makeText(
                         context,
@@ -413,7 +413,7 @@ fun DetailScreen(
                 if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
                 "收藏",
                 tint = if (saved) pop else ink,
-                modifier = Modifier.size(44.dp).padding(11.dp).clickable {
+                modifier = Modifier.size(44.dp).padding(12.dp).clickable {
                     Library.shared.save(repo)
                     android.widget.Toast.makeText(
                         context,
@@ -425,7 +425,7 @@ fun DetailScreen(
             Icon(
                 Icons.Filled.Share, "分享",
                 tint = ink,
-                modifier = Modifier.size(44.dp).padding(11.dp).clickable { share() },
+                modifier = Modifier.size(44.dp).padding(12.dp).clickable { share() },
             )
         }
     }

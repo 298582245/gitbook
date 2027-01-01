@@ -43,9 +43,9 @@ fun WatchListScreen(onBack: () -> Unit, onPush: (Route) -> Unit) {
         if (watches.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    "还没有设置通知关注。\n在仓库或议题页点亮 🔔，\n新动态就会提醒你。",
+                    "还没有设置通知关注。\n在仓库或议题页打开通知后，\n新动态就会提醒你。",
                     fontSize = 14.sp, color = secondaryText, lineHeight = 22.sp,
-                    modifier = Modifier.padding(horizontal = 30.dp),
+                    modifier = Modifier.padding(horizontal = 32.dp),
                 )
             }
         } else {
@@ -68,7 +68,7 @@ fun WatchListScreen(onBack: () -> Unit, onPush: (Route) -> Unit) {
                                     ),
                                 ) else Route.Detail(project),
                             )
-                        }.padding(horizontal = 17.dp, vertical = 12.dp),
+                        }.padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
@@ -91,7 +91,7 @@ fun WatchListScreen(onBack: () -> Unit, onPush: (Route) -> Unit) {
                                 tint = pop,
                                 modifier = Modifier
                                     .size(44.dp)
-                                    .padding(11.dp)
+                                    .padding(12.dp)
                                     .clickable {
                                         WatchStore.toggle(watch.repoFull, watch.number)
                                         android.widget.Toast.makeText(
@@ -104,8 +104,8 @@ fun WatchListScreen(onBack: () -> Unit, onPush: (Route) -> Unit) {
                         }
                     }
                     HorizontalDivider(
-                        Modifier.padding(start = 17.dp),
-                        color = Color.Black.copy(alpha = 0.06f), thickness = 0.5.dp,
+                        Modifier.padding(start = 16.dp),
+                        color = hairline, thickness = 0.5.dp,
                     )
                 }
             }

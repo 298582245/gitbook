@@ -83,7 +83,7 @@ fun CommitScreen(
                             detail?.let { openWeb(it.htmlUrl) }
                                 ?: openWeb("https://github.com/${project.fullName}/commit/$sha")
                         }
-                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
         })
@@ -93,12 +93,12 @@ fun CommitScreen(
         ) {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(15.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {
                     Column(
-                        Modifier.fillMaxWidth().background(paper, RoundedCornerShape(12.dp)).padding(14.dp),
+                        Modifier.fillMaxWidth().background(paper, RoundedCornerShape(12.dp)).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
@@ -178,7 +178,7 @@ private fun FileChangeCard(file: CommitDetail.FileChange, expanded: Boolean, onT
                         },
                         RoundedCornerShape(4.dp),
                     )
-                    .padding(horizontal = 5.dp, vertical = 2.dp),
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
             )
             Spacer(Modifier.width(8.dp))
             Text(
@@ -224,7 +224,7 @@ private fun FileChangeCard(file: CommitDetail.FileChange, expanded: Boolean, onT
                     Text(
                         "补丁过长，已显示前 400 行（共 ${lines.size} 行），完整内容去 GitHub 看 ↗",
                         fontSize = 11.sp, color = secondaryText,
-                        modifier = Modifier.padding(top = 6.dp),
+                        modifier = Modifier.padding(top = 8.dp),
                     )
                 }
             }

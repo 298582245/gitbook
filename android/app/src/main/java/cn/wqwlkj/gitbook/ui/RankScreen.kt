@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -180,7 +183,7 @@ fun RankScreen(onOpen: (Project) -> Unit) {
                                 ?: Project(fullName = row.repoName)
                             TrendRow(index + 1, row, repo) { onOpen(it) }
                             if (index < trends.lastIndex)
-                                HorizontalDivider(Modifier.padding(start = 51.dp), color = Color012)
+                                HorizontalDivider(Modifier.padding(start = 52.dp), color = hairline)
                         }
                     }
                 }
@@ -200,7 +203,7 @@ fun RankScreen(onOpen: (Project) -> Unit) {
                     LazyColumn(
                         Modifier.fillMaxSize(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            start = 7.dp, end = 7.dp, top = 6.dp, bottom = 10.dp,
+                            start = 8.dp, end = 8.dp, top = 8.dp, bottom = 12.dp,
                         ),
                     ) {
                         items(shown.chunked(12).size) { index ->
@@ -238,20 +241,19 @@ private fun TrendRow(rank: Int, row: Trend, repo: Project, onOpen: (Project) -> 
         Modifier
             .fillMaxWidth()
             .clickable { onOpen(repo) }
-            .padding(horizontal = 15.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(11.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
             "$rank",
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
-            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-            color = if (rank < 4) pop else secondaryText,
-            modifier = Modifier.width(26.dp),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (rank == 1) pop else secondaryText,
+            modifier = Modifier.width(28.dp),
         )
         Avatar(repo, 38.dp)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(repo.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text(
                 repo.description?.nonempty ?: repo.author,
@@ -261,19 +263,17 @@ private fun TrendRow(rank: Int, row: Trend, repo: Project, onOpen: (Project) -> 
                 lineHeight = 16.sp,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("★", fontSize = 11.sp, color = pop)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Star, null, tint = secondaryText, modifier = Modifier.size(12.dp))
             Text(
                 "+${row.growth}",
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = pop,
+                fontWeight = FontWeight.SemiBold,
+                color = success,
             )
         }
     }
 }
-
-private val Color012 = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.08f)
 
 /** ClickHouse 的 cutoff 是 UTC，展示为东八区；解析失败回退原文。 */
 private fun asofText(raw: String): String = runCatching {

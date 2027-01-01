@@ -24,7 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -598,7 +600,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
     // Text 内链接通过 LocalUriHandler 回调；外层 SelectionContainer 支持长按选中/全选/复制
     CompositionLocalProvider(LocalUriHandler provides uriHandler) {
         SelectionContainer {
-            Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 blocks.forEach { block ->
                     when (block) {
                         is Block.Heading -> Text(
@@ -632,7 +634,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(mist)
-                                .padding(horizontal = 13.dp, vertical = 11.dp),
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
                         )
                         is Block.Quote -> Row {
                             Box(
@@ -640,16 +642,16 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                                     .width(3.dp)
                                     .height(40.dp)
                                     .clip(RoundedCornerShape(2.dp))
-                                    .background(Color.Black.copy(alpha = 0.18f)),
+                                    .background(hairline),
                             )
                             LinkText(
                                 annotate(block.text, pop, repoFull, linkBase),
                                 fontSize = 14.sp, lineHeight = 21.sp,
                                 color = secondaryText,
-                                modifier = Modifier.padding(start = 10.dp),
+                                modifier = Modifier.padding(start = 12.dp),
                             )
                         }
-                        is Block.ListItems -> Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        is Block.ListItems -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             block.items.forEachIndexed { index, item ->
                                 Row {
                                     Text(
@@ -672,14 +674,14 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                             Box(
                                 Modifier
                                     .align(Alignment.TopEnd)
-                                    .padding(3.dp)
+                                    .padding(4.dp)
                                     .size(24.dp)
                                     .clip(CircleShape)
                                     .background(mist)
                                     .clickable { tableZoom = block },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text("⛶", fontSize = 14.sp, color = secondaryText)
+                                Icon(Icons.Filled.OpenInFull, "放大表格", tint = secondaryText, modifier = Modifier.size(14.dp))
                             }
                         }
                         is Block.Images -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -695,7 +697,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                                 }
                             }
                         }
-                        Block.Rule -> HorizontalDivider(color = Color.Black.copy(alpha = 0.1f))
+                        Block.Rule -> HorizontalDivider(color = hairline)
                     }
                 }
             }
@@ -711,7 +713,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
         ) {
             Column(Modifier.fillMaxSize().background(paper)) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(48.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("表格 · 放大查看", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -721,7 +723,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                         modifier = Modifier.clickable { tableZoom = null },
                     )
                 }
-                HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                HorizontalDivider(color = hairline, thickness = 0.5.dp)
                 Column(
                     Modifier
                         .fillMaxSize()
@@ -807,17 +809,18 @@ private fun ImageViewDialog(img: Img, repoFull: String?, onDismiss: () -> Unit) 
                 )
             } else {
                 androidx.compose.material3.CircularProgressIndicator(
-                    Modifier.size(30.dp), strokeWidth = 2.dp, color = Color.White,
+                    Modifier.size(30.dp), strokeWidth = 2.dp, color = paper,
                 )
             }
             Row(
-                Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = 15.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    "✕", fontSize = 20.sp, color = Color.White,
-                    modifier = Modifier.padding(8.dp).clickable { onDismiss() },
+                Icon(
+                    Icons.Filled.Close, "关闭",
+                    tint = paper,
+                    modifier = Modifier.padding(8.dp).size(20.dp).clickable { onDismiss() },
                 )
                 androidx.compose.material3.Icon(
                     Icons.Filled.Download,
@@ -828,7 +831,7 @@ private fun ImageViewDialog(img: Img, repoFull: String?, onDismiss: () -> Unit) 
                         .clip(RoundedCornerShape(9.dp))
                         .background(Color(0x33FFFFFF))
                         .clickable(enabled = !saving) { saveImage() }
-                        .padding(6.dp),
+                        .padding(8.dp),
                 )
             }
         }
@@ -847,7 +850,7 @@ private fun TableCell(
     color: Color = Color.Unspecified,
     fontWeight: FontWeight? = null,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // 单元格一般只有一个图片（可能被链接包裹）；逐个还原成 Img
         val imgs = imgTokenRe.findAll(cell).mapNotNull { m ->
             val g = m.groupValues
@@ -859,7 +862,7 @@ private fun TableCell(
         }.toList()
         val text = cell.replace(imgTokenRe, "").trim()
         if (imgs.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 imgs.forEach { img ->
                     MarkdownImage(
                         img, Modifier,
@@ -945,7 +948,7 @@ private fun MarkdownImage(
                     .clip(RoundedCornerShape(9.dp))
                     .background(mist)
                     .clickable { if (img.link != null) onLink(img.link) else { failed = false; retry += 1 } }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 Text(img.alt, fontSize = 12.sp, color = secondaryText, maxLines = 1)
             }
@@ -1015,11 +1018,11 @@ private fun MarkdownTable(
                 .width(total)
                 .clip(RoundedCornerShape(10.dp))
                 .background(paper)
-                .border(0.5.dp, Color.Black.copy(alpha = 0.1f), RoundedCornerShape(10.dp)),
+                .border(0.5.dp, hairline, RoundedCornerShape(10.dp)),
         ) {
             Row(Modifier.width(total).background(mist)) {
                 header.forEachIndexed { c, cell ->
-                    Box(Modifier.width(widths[c]).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                    Box(Modifier.width(widths[c]).padding(horizontal = 12.dp, vertical = 8.dp)) {
                         TableCell(
                             cell, imageBase, repoFull, linkBase, onLink, onOpen = onOpen,
                             color = secondaryText, fontWeight = FontWeight.SemiBold,
@@ -1028,16 +1031,16 @@ private fun MarkdownTable(
                 }
             }
             rows.forEachIndexed { r, row ->
-                HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                HorizontalDivider(color = hairline, thickness = 0.5.dp)
                 Row(Modifier.width(total)) {
                     (0 until colCount).forEach { c ->
-                        Box(Modifier.width(widths[c]).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                        Box(Modifier.width(widths[c]).padding(horizontal = 12.dp, vertical = 8.dp)) {
                             TableCell(row.getOrElse(c) { "" }, imageBase, repoFull, linkBase, onLink, onOpen = onOpen)
                         }
                     }
                 }
                 if (r == rows.lastIndex)
-                    HorizontalDivider(color = Color.Black.copy(alpha = 0.08f), thickness = 0.5.dp)
+                    HorizontalDivider(color = hairline, thickness = 0.5.dp)
             }
         }
     }

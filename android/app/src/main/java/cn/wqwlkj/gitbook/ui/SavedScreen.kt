@@ -183,11 +183,11 @@ fun SavedScreen(onOpen: (Project) -> Unit, onNeedLogin: () -> Unit) {
                 showStarred && starred.isEmpty() -> Column(Modifier.fillMaxSize()) {
                     if (loading) {
                         Box(
-                            Modifier.fillMaxSize().padding(30.dp),
+                            Modifier.fillMaxSize().padding(32.dp),
                             contentAlignment = androidx.compose.ui.Alignment.Center,
                         ) {
                             androidx.compose.material3.CircularProgressIndicator(
-                                Modifier.padding(30.dp), strokeWidth = 2.dp,
+                                Modifier.padding(32.dp), strokeWidth = 2.dp,
                             )
                         }
                     } else {
@@ -201,11 +201,11 @@ fun SavedScreen(onOpen: (Project) -> Unit, onNeedLogin: () -> Unit) {
                 showOwn && own.isEmpty() -> Column(Modifier.fillMaxSize()) {
                     if (ownLoading) {
                         Box(
-                            Modifier.fillMaxSize().padding(30.dp),
+                            Modifier.fillMaxSize().padding(32.dp),
                             contentAlignment = androidx.compose.ui.Alignment.Center,
                         ) {
                             androidx.compose.material3.CircularProgressIndicator(
-                                Modifier.padding(30.dp), strokeWidth = 2.dp,
+                                Modifier.padding(32.dp), strokeWidth = 2.dp,
                             )
                         }
                     } else {
@@ -224,7 +224,7 @@ fun SavedScreen(onOpen: (Project) -> Unit, onNeedLogin: () -> Unit) {
                 else -> LazyColumn(
                     Modifier.fillMaxSize(),
                     state = listState,
-                    contentPadding = PaddingValues(start = 7.dp, end = 7.dp, top = 6.dp, bottom = 10.dp),
+                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 12.dp),
                 ) {
                     val items = when {
                         showOwn -> own

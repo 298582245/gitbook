@@ -47,7 +47,7 @@ import cn.wqwlkj.gitbook.data.Library
 import cn.wqwlkj.gitbook.data.ResponseCache
 import kotlinx.coroutines.launch
 
-private val Divider = Color.Black.copy(alpha = 0.08f)
+private val Divider = hairline
 
 /** 设置页，对应 Swift 的 Preferences（外观项待暗色主题支持，暂缺）。 */
 @Composable
@@ -79,11 +79,11 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
     Column(Modifier.fillMaxSize().background(mist)) {
         TitleBar("设置", onBack = onBack)
         Column(
-            verticalArrangement = Arrangement.spacedBy(15.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(15.dp),
+                .padding(16.dp),
         ) {
             SettingsCard {
                 SettingsRow("GitHub 账号", arrow = true) { onPush(Route.Account) }
@@ -156,10 +156,10 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
             }
             // 外观：主题强调色，点选即时全局生效
             SettingsCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("主题颜色", fontSize = 15.sp)
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(11.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                     ) {
                         accentPresets.forEach { c ->
@@ -237,7 +237,7 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
                 SettingsRow("隐私与数据使用", arrow = true) { onPush(Route.Privacy) }
             }
             SettingsCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("数据来源", fontSize = 13.sp, color = secondaryText)
                     Text(
                         "GitHub 公开仓库",
@@ -279,7 +279,7 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
             onDismissRequest = { tokenDialog = false },
             title = { Text("GitHub 令牌") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         "粘贴 GitHub Personal Access Token（GitHub → Settings → Developer settings → Personal access tokens，无需勾选任何权限），未登录时用它把限额提升到 5000 次/小时。令牌仅保存在本机。",
                         fontSize = 12.sp, color = secondaryText, lineHeight = 17.sp,
@@ -363,7 +363,7 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
                                 .size(44.dp)
                                 .clip(CircleShape)
                                 .background(applied)
-                                .border(2.dp, Color.Black.copy(alpha = 0.08f), CircleShape),
+                                .border(2.dp, hairline, CircleShape),
                         )
                         Column {
                             Text("预览", fontSize = 12.sp, color = secondaryText)
@@ -447,17 +447,17 @@ fun CacheSettingsScreen(onBack: () -> Unit, onTodo: (String) -> Unit) {
     Column(Modifier.fillMaxSize().background(mist)) {
         TitleBar("缓存管理", onBack = onBack)
         Column(
-            verticalArrangement = Arrangement.spacedBy(15.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(15.dp),
+                .padding(16.dp),
         ) {
             SettingsCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(
                         formatBytes(api.bytes + images.bytes),
-                        fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                        fontSize = 26.sp, fontWeight = FontWeight.SemiBold,
                     )
                     // 用量条：红 = 图片与头像，蓝 = 项目与榜单，灰 = 余量（上限 250 MB）
                     Row(
@@ -498,7 +498,7 @@ fun CacheSettingsScreen(onBack: () -> Unit, onTodo: (String) -> Unit) {
                 )
             }
             SettingsCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("本次运行 · 数据请求", fontSize = 13.sp, color = secondaryText)
                     Spacer(Modifier.height(4.dp))
                     StatLine("联网请求", api.requests)
@@ -512,7 +512,7 @@ fun CacheSettingsScreen(onBack: () -> Unit, onTodo: (String) -> Unit) {
                     Text(
                         "统计只保存在内存中，含榜单数据，不含图片和登录请求。额度取自 GitHub 最近返回的响应，实际剩余量可能变化。",
                         fontSize = 12.sp, color = secondaryText, lineHeight = 17.sp,
-                        modifier = Modifier.padding(top = 6.dp),
+                        modifier = Modifier.padding(top = 8.dp),
                     )
                 }
             }
@@ -553,14 +553,14 @@ fun PrivacyScreen(onBack: () -> Unit, openWeb: (String) -> Unit) {
     Column(Modifier.fillMaxSize().background(mist)) {
         TitleBar("隐私与数据使用", onBack = onBack)
         Column(
-            verticalArrangement = Arrangement.spacedBy(15.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(15.dp),
+                .padding(16.dp),
         ) {
             SettingsCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("保存在这台设备上", fontSize = 13.sp, color = secondaryText)
                     Text(
                         "GitBook 是基于 zhulin025 的 GitHub 开源项目 GitBook 进行修改的独立客户端。喜欢、收藏、私人笔记、本机关注、兴趣偏好和历史记录保存在应用内。你可以关闭历史记录、删除笔记或清理缓存。系统备份可能包含这些本机资料。",
@@ -569,7 +569,7 @@ fun PrivacyScreen(onBack: () -> Unit, openWeb: (String) -> Unit) {
                 }
             }
             SettingsCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("访问第三方服务", fontSize = 13.sp, color = secondaryText)
                     Text(
                         "浏览、搜索、查看图片或下载源码时，应用直接向 GitHub 及其内容分发服务请求数据。查询可能包含搜索词、作者名、仓库名或文件路径。涨星榜会向 ClickHouse 的公开服务查询统计。开启「自动缓存最新内容」时，应用会在后台定时向 GitHub 刷新发现、最新与热榜数据。服务提供方可收到 IP 地址等网络信息。",
@@ -582,7 +582,7 @@ fun PrivacyScreen(onBack: () -> Unit, openWeb: (String) -> Unit) {
                 }
             }
             SettingsCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("GitHub 登录与公开操作", fontSize = 13.sp, color = secondaryText)
                     Text(
                         "登录可选。个人访问和续期凭据保存在此设备的加密存储中。连接后会同步关注，并可查看 Star。确认标星或回复后，相关内容会发送到 GitHub 并可能公开。断开连接可移除本机凭据和同步的作者。",
@@ -592,7 +592,7 @@ fun PrivacyScreen(onBack: () -> Unit, openWeb: (String) -> Unit) {
                 }
             }
             SettingsCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("离线翻译", fontSize = 13.sp, color = secondaryText)
                     Text(
                         "应用内置 foxlet-translate 离线翻译引擎（Bergamot/Marian）与 Mozilla Firefox Translations 的英→中模型。模型随应用安装在本机，翻译全程在你的设备上完成，任何文本都不会发送到翻译服务器，也不依赖网络。",
@@ -601,7 +601,7 @@ fun PrivacyScreen(onBack: () -> Unit, openWeb: (String) -> Unit) {
                 }
             }
             SettingsCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("关于本应用", fontSize = 13.sp, color = secondaryText)
                     Text(
                         "GitBook 无自建账号服务，不接入广告或跨应用追踪。请求次数统计只保存在本机内存中。",
@@ -644,7 +644,7 @@ private fun SettingsRow(
             color = if (destructive) pop else ink,
         )
         Spacer(Modifier.weight(1f))
-        if (arrow) Text("›", fontSize = 18.sp, color = Color.Black.copy(alpha = 0.25f))
+        if (arrow) Text("›", fontSize = 18.sp, color = secondaryText)
     }
 }
 

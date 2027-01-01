@@ -59,7 +59,7 @@ fun ExploreScreen(
 
     Column(Modifier.fillMaxSize().background(mist)) {
         PageBarShell(center = {
-            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 listOf("关注", "发现", "最新").forEach { title ->
                     TabItem(title, title == mode) {
                         if (mode != title) {
@@ -97,7 +97,7 @@ private fun TabItem(title: String, selected: Boolean, onClick: () -> Unit) {
         Text(
             text = title,
             fontSize = if (selected) 19.sp else 16.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = if (selected) pop else secondaryText,
         )
     }
@@ -109,13 +109,13 @@ private fun Channels(selected: String, onSelect: (String) -> Unit) {
         Modifier
             .fillMaxWidth()
             .background(paper)
-            .padding(top = 1.dp)
+            .padding(top = 2.dp)
     ) {
         Row(
             modifier = Modifier
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 15.dp),
-            horizontalArrangement = Arrangement.spacedBy(21.dp)
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             (listOf("推荐") + Story.channels).forEach { text ->
                 val selected = text == selected
@@ -123,14 +123,14 @@ private fun Channels(selected: String, onSelect: (String) -> Unit) {
                 Text(
                     text = text,
                     fontSize = if (selected) 17.sp else 15.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (selected) pop else secondaryText,
                     modifier = Modifier
                         .clickable(
                             interactionSource = interaction,
                             indication = null,
                         ) { if (!selected) onSelect(text) }
-                        .padding(vertical = 10.dp)
+                        .padding(vertical = 12.dp)
                 )
             }
         }
@@ -271,7 +271,7 @@ private fun Feed(mode: String, topic: String, onOpen: (cn.wqwlkj.gitbook.data.Pr
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 7.dp, end = 7.dp, top = 6.dp, bottom = 10.dp
+                    start = 8.dp, end = 8.dp, top = 8.dp, bottom = 12.dp
                 )
             ) {
             if (mode == "最新") {
@@ -280,7 +280,7 @@ private fun Feed(mode: String, topic: String, onOpen: (cn.wqwlkj.gitbook.data.Pr
                         text = "近 30 天新建项目 · 按最近更新排序",
                         fontSize = 12.sp,
                         color = secondaryText,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -318,13 +318,13 @@ private fun Feed(mode: String, topic: String, onOpen: (cn.wqwlkj.gitbook.data.Pr
                         pending = null
                         scope.launch { listState.animateScrollToItem(0) }
                     }
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Text(
-                    "有新项目，点击查看 ↑",
-                    color = Color.White,
+                    "有新项目，点击查看",
+                    color = Accent.onColor,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }

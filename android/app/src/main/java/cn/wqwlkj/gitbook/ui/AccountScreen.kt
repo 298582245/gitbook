@@ -132,7 +132,7 @@ fun AccountScreen(onBack: () -> Unit) {
                 GitHubSignIn.Phase.IDLE -> {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Box(
                             Modifier.size(76.dp).clip(RoundedCornerShape(22.dp)),
@@ -142,7 +142,7 @@ fun AccountScreen(onBack: () -> Unit) {
                         }
                         Text(
                             if (account != null) "@${account.login}" else "连接 GitHub 账号",
-                            fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                            fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
                         )
                         if (account != null) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -163,14 +163,14 @@ fun AccountScreen(onBack: () -> Unit) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Filled.OpenInNew, null, modifier = Modifier.size(17.dp))
-                                    Text("  网页登录", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Text("  网页登录", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    "推荐", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = pop,
+                                    "推荐", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = pop,
                                     modifier = Modifier
                                         .background(pop.copy(alpha = 0.1f), RoundedCornerShape(50))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
                                 )
                             }
                             Spacer(Modifier.height(12.dp))
@@ -189,7 +189,7 @@ fun AccountScreen(onBack: () -> Unit) {
                             ) {
                                 Text(
                                     if (account == null) "使用 GitHub 登录" else "重新授权 GitHub",
-                                    fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                                 )
                             }
                         }
@@ -199,7 +199,7 @@ fun AccountScreen(onBack: () -> Unit) {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { showDevice = !showDevice }
-                                    .padding(vertical = 10.dp),
+                                    .padding(vertical = 12.dp),
                             ) {
                                 Icon(Icons.Filled.Key, null, modifier = Modifier.size(16.dp))
                                 Text("  设备授权", fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -262,10 +262,10 @@ fun AccountScreen(onBack: () -> Unit) {
                 GitHubSignIn.Phase.REQUESTING -> ProgressLine("正在获取 GitHub 授权码…")
                 GitHubSignIn.Phase.CODE -> state.challenge?.let { code ->
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("你的 GitHub 一次性授权码", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("你的 GitHub 一次性授权码", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         Box(
                             Modifier
                                 .fillMaxWidth()
@@ -275,7 +275,7 @@ fun AccountScreen(onBack: () -> Unit) {
                         ) {
                             Text(
                                 code.userCode,
-                                fontSize = 34.sp, fontWeight = FontWeight.Bold,
+                                fontSize = 34.sp, fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 2.sp,
                             )
                         }
@@ -299,7 +299,7 @@ fun AccountScreen(onBack: () -> Unit) {
                                 )
                             }
                         }
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE5E5EA)))
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(track))
                         Text(
                             if (state.copied)
                                 "授权码已复制到本机剪贴板。在 GitHub 的设备验证页面粘贴即可。"
@@ -318,7 +318,7 @@ fun AccountScreen(onBack: () -> Unit) {
                     ) {
                         Text(
                             if (state.opened) "重新复制并打开 GitHub" else "复制并打开 GitHub",
-                            fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                         )
                     }
                     Text(
@@ -328,7 +328,7 @@ fun AccountScreen(onBack: () -> Unit) {
                             "正在等待 GitHub 确认，完成后会自动登录。"
                         else "确认授权后，返回 GitBook，登录会自动完成。",
                         fontSize = 12.sp,
-                        color = if (state.offline) Color(0xFFFF9500) else secondaryText,
+                        color = if (state.offline) warning else secondaryText,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -339,13 +339,13 @@ fun AccountScreen(onBack: () -> Unit) {
                             Icons.Filled.Verified, null,
                             tint = success, modifier = Modifier.size(26.dp),
                         )
-                        Text("  GitHub 已授权", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("  GitHub 已授权", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Button(
                         onClick = { GitHubSignIn.shared.retryVerification(Library.shared) },
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.fillMaxWidth().height(46.dp),
-                    ) { Text("重试读取账号", fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                    ) { Text("重试读取账号", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
                 }
                 GitHubSignIn.Phase.CONNECTED -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -353,7 +353,7 @@ fun AccountScreen(onBack: () -> Unit) {
                             Icons.Filled.CheckCircle, null,
                             tint = success, modifier = Modifier.size(26.dp),
                         )
-                        Text("  已连接 @${account?.login ?: ""}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("  已连接 @${account?.login ?: ""}", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
