@@ -347,23 +347,27 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
         TitleBar("议题 · ${project.name}", onBack = onBack)
         // 与源码/动态页同款胶囊分段
         SegmentRow(listOf("议题", "Pull Requests"), session.tab) { if (session.tab != it) session.tab = it }
+        // 与搜索页排序栏同款纯文字筛选，选中为主题强调色
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             listOf("开放", "已关闭", "全部").forEach { option ->
                 val active = option == session.filter
+                val interaction = remember {
+                    androidx.compose.foundation.interaction.MutableInteractionSource()
+                }
                 Text(
                     option,
-                    fontSize = 12.sp,
+                    fontSize = if (active) 14.sp else 13.sp,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (active) Accent.onColor else secondaryText,
+                    color = if (active) pop else secondaryText,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (active) pop else mist)
-                        .clickable { if (!active) session.filter = option }
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                        .clickable(interactionSource = interaction, indication = null) {
+                            if (!active) session.filter = option
+                        }
+                        .padding(vertical = 4.dp),
                 )
             }
         }
