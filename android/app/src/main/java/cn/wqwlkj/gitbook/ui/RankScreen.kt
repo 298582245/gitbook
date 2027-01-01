@@ -269,7 +269,7 @@ private fun TrendRow(rank: Int, row: Trend, repo: Project, onOpen: (Project) -> 
                 "+${row.growth}",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = success,
+                color = pop,
             )
         }
     }
