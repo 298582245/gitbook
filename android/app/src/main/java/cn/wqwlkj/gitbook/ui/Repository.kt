@@ -23,7 +23,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Image
@@ -192,11 +195,15 @@ private fun FileListContent(
                         .clickable(enabled = branchNames.size > 1) { branchMenu = true }
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
+                    Icon(Icons.Filled.CallSplit, null, tint = secondaryText, modifier = Modifier.size(14.dp))
                     Text(
-                        "⑂ ${branch.ifEmpty { project.defaultBranch ?: "HEAD" }}",
+                        branch.ifEmpty { project.defaultBranch ?: "HEAD" },
                         fontSize = 12.sp, fontWeight = FontWeight.Medium,
                     )
-                    if (branchNames.size > 1) Text("▾", fontSize = 10.sp, color = secondaryText)
+                    if (branchNames.size > 1) Icon(
+                        Icons.Filled.ExpandMore, null,
+                        tint = secondaryText, modifier = Modifier.size(16.dp),
+                    )
                 }
                 androidx.compose.material3.DropdownMenu(
                     expanded = branchMenu,
@@ -224,10 +231,9 @@ private fun FileListContent(
                 "/" + path, fontSize = 12.sp, color = secondaryText, maxLines = 1,
                 modifier = Modifier.padding(start = 8.dp).weight(1f),
             )
-            Text(
-                "⤓ ZIP",
-                fontSize = 12.sp, color = pop,
-                modifier = Modifier.clickable { downloadZip() }.padding(horizontal = 8.dp),
+            IconAction(
+                Icons.Filled.Download, "ZIP", { downloadZip() },
+                modifier = Modifier.padding(horizontal = 8.dp),
             )
             Text("${shown.size} 项", fontSize = 12.sp, color = secondaryText)
         }
@@ -415,14 +421,16 @@ private fun FileReaderContent(project: Project, file: RepoFile?, branch: String?
                 )
                 Spacer(Modifier.width(12.dp))
             }
-            Text(
-                "GitHub ↗", fontSize = 14.sp, color = secondaryText,
-                modifier = Modifier.clickable {
+            ExternalLink(
+                "GitHub",
+                onClick = {
                     openWeb(
                         file?.htmlUrl
                             ?: "${project.web}/blob/${project.defaultBranch ?: "HEAD"}/README.md"
                     )
                 },
+                color = secondaryText,
+                fontSize = 14.sp,
             )
         }
         HorizontalDivider(color = hairline, thickness = 0.5.dp)
@@ -554,11 +562,15 @@ private fun CommitsContent(project: Project, onPush: (Route) -> Unit) {
                                 .clickable(enabled = branchNames.size > 1) { branchMenu = true }
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                         ) {
+                            Icon(Icons.Filled.CallSplit, null, tint = secondaryText, modifier = Modifier.size(14.dp))
                             Text(
-                                "⑂ ${branch.ifEmpty { project.defaultBranch ?: "HEAD" }}",
+                                branch.ifEmpty { project.defaultBranch ?: "HEAD" },
                                 fontSize = 12.sp, fontWeight = FontWeight.Medium,
                             )
-                            if (branchNames.size > 1) Text("▾", fontSize = 10.sp, color = secondaryText)
+                            if (branchNames.size > 1) Icon(
+                                Icons.Filled.ExpandMore, null,
+                                tint = secondaryText, modifier = Modifier.size(16.dp),
+                            )
                         }
                         androidx.compose.material3.DropdownMenu(
                             expanded = branchMenu,
@@ -595,7 +607,7 @@ private fun CommitsContent(project: Project, onPush: (Route) -> Unit) {
                     Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
-                        .background(paper, RoundedCornerShape(12.dp))
+                        .background(paper, RoundedCornerShape(16.dp))
                         .clickable { onPush(Route.CommitDetail(project, entry.sha, entry.commit.message)) }
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -696,15 +708,15 @@ private fun FileLangBadge(name: String, image: Boolean) {
     val bright = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue > 0.65f
     Box(
         Modifier
-            .clip(RoundedCornerShape(5.dp))
+            .clip(RoundedCornerShape(4.dp))
             .background(c)
-            .widthIn(min = 30.dp)
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            .widthIn(min = 32.dp)
+            .padding(horizontal = 4.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             style.label,
-            fontSize = 9.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (bright) ink else paper,
             maxLines = 1,

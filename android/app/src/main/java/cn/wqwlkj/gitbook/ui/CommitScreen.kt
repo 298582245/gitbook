@@ -76,14 +76,14 @@ fun CommitScreen(
         TitleBar("提交详情", onBack = onBack, trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TranslateAction(tbox) { listOf(title, bodyText) }
-                Text(
-                    "GitHub ↗", fontSize = 13.sp, color = pop,
-                    modifier = Modifier
-                        .clickable {
-                            detail?.let { openWeb(it.htmlUrl) }
-                                ?: openWeb("https://github.com/${project.fullName}/commit/$sha")
-                        }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ExternalLink(
+                    "GitHub",
+                    onClick = {
+                        detail?.let { openWeb(it.htmlUrl) }
+                            ?: openWeb("https://github.com/${project.fullName}/commit/$sha")
+                    },
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    fontSize = 13.sp,
                 )
             }
         })
@@ -98,7 +98,7 @@ fun CommitScreen(
             ) {
                 item {
                     Column(
-                        Modifier.fillMaxWidth().background(paper, RoundedCornerShape(12.dp)).padding(16.dp),
+                        Modifier.fillMaxWidth().background(paper, RoundedCornerShape(16.dp)).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
@@ -117,7 +117,7 @@ fun CommitScreen(
                                 Text(
                                     "  +${it.additions} -${it.deletions}",
                                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF22863A),
+                                    color = diffAddFg,
                                 )
                             }
                             Spacer(Modifier.weight(1f))
@@ -151,7 +151,7 @@ private fun FileChangeCard(file: CommitDetail.FileChange, expanded: Boolean, onT
     Column(
         // 整张卡片都可点（提示文字"点击查看改动内容"也是卡片一部分，点它理应展开）
         Modifier.fillMaxWidth()
-            .background(paper, RoundedCornerShape(12.dp))
+            .background(paper, RoundedCornerShape(16.dp))
             .clickable(onClick = onToggle)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -171,10 +171,10 @@ private fun FileChangeCard(file: CommitDetail.FileChange, expanded: Boolean, onT
                 modifier = Modifier
                     .background(
                         when (file.status) {
-                            "added" -> Color(0xFF22863A)
-                            "removed" -> Color(0xFFCB2431)
-                            "renamed" -> Color(0xFF007AFF)
-                            else -> Color(0xFF8B949E)
+                            "added" -> diffAddFg
+                            "removed" -> diffDelFg
+                            "renamed" -> toneBlue
+                            else -> secondaryText
                         },
                         RoundedCornerShape(4.dp),
                     )
@@ -187,11 +187,11 @@ private fun FileChangeCard(file: CommitDetail.FileChange, expanded: Boolean, onT
                 modifier = Modifier.weight(1f),
             )
             Text(
-                "+${file.additions}", fontSize = 11.sp, color = Color(0xFF22863A),
+                "+${file.additions}", fontSize = 11.sp, color = diffAddFg,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                " -${file.deletions}", fontSize = 11.sp, color = Color(0xFFCB2431),
+                " -${file.deletions}", fontSize = 11.sp, color = diffDelFg,
                 fontWeight = FontWeight.SemiBold,
             )
         }
@@ -200,21 +200,21 @@ private fun FileChangeCard(file: CommitDetail.FileChange, expanded: Boolean, onT
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFFF6F8FA), RoundedCornerShape(8.dp))
+                    .background(codePanel, RoundedCornerShape(8.dp))
                     .padding(8.dp),
             ) {
                 val shown = lines.take(400)
                 shown.forEachIndexed { index, line ->
                     val (bg, fg) = when {
-                        line.startsWith("@@") -> Color(0xFFDDF1FF) to Color(0xFF005CC5)
-                        line.startsWith("+") -> Color(0xFFE6FFEC) to Color(0xFF22863A)
-                        line.startsWith("-") -> Color(0xFFFFEEF0) to Color(0xFFCB2431)
-                        else -> Color.Transparent to Color(0xFF24292F)
+                        line.startsWith("@@") -> diffHunkBg to diffHunkFg
+                        line.startsWith("+") -> diffAddBg to diffAddFg
+                        line.startsWith("-") -> diffDelBg to diffDelFg
+                        else -> Color.Transparent to diffInk
                     }
                     Text(
                         line.ifEmpty { " " },
-                        fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = fg,
-                        lineHeight = 14.sp,
+                        fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = fg,
+                        lineHeight = 16.sp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(bg),
@@ -222,7 +222,7 @@ private fun FileChangeCard(file: CommitDetail.FileChange, expanded: Boolean, onT
                 }
                 if (lines.size > 400) {
                     Text(
-                        "补丁过长，已显示前 400 行（共 ${lines.size} 行），完整内容去 GitHub 看 ↗",
+                        "补丁过长，已显示前 400 行（共 ${lines.size} 行），完整内容请在 GitHub 查看",
                         fontSize = 11.sp, color = secondaryText,
                         modifier = Modifier.padding(top = 8.dp),
                     )

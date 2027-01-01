@@ -553,7 +553,7 @@ private fun annotate(text0: String, linkColor: Color, repoFull: String? = null, 
             g[2].isNotEmpty() -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(g[2]) }
             g[3].isNotEmpty() -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(g[3]) }
             g[4].isNotEmpty() -> withStyle(
-                SpanStyle(fontFamily = FontFamily.Monospace, background = Color(0x12000000)),
+                SpanStyle(fontFamily = FontFamily.Monospace, background = inlineCodeBg),
             ) { append(g[4]) }
             g[5].isNotEmpty() -> withLink(LinkAnnotation.Url(resolveLinkUrl(g[6], linkBase), underline)) {
                 append(g[5])
@@ -611,7 +611,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                                 3 -> 17.sp
                                 else -> 15.sp
                             },
-                            fontWeight = if (block.level <= 2) FontWeight.Bold else FontWeight.SemiBold,
+                            fontWeight = FontWeight.SemiBold,
                             lineHeight = (when (block.level) {
                                 1 -> 29
                                 2 -> 26
@@ -627,7 +627,7 @@ fun MarkdownBody(text: String, onLink: (String) -> Unit, imageBase: String? = nu
                         )
                         is Block.Code -> Text(
                             block.lines.joinToString("\n"),
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             lineHeight = 18.sp,
                             fontFamily = FontFamily.Monospace,
                             modifier = Modifier
@@ -776,7 +776,7 @@ private fun ImageViewDialog(img: Img, repoFull: String?, onDismiss: () -> Unit) 
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Box(
-            Modifier.fillMaxSize().background(Color.Black),
+            Modifier.fillMaxSize().background(overlayBg),
             contentAlignment = Alignment.Center,
         ) {
             val loaded = bitmap
@@ -809,7 +809,7 @@ private fun ImageViewDialog(img: Img, repoFull: String?, onDismiss: () -> Unit) 
                 )
             } else {
                 androidx.compose.material3.CircularProgressIndicator(
-                    Modifier.size(30.dp), strokeWidth = 2.dp, color = paper,
+                    Modifier.size(30.dp), strokeWidth = 2.dp, color = onOverlay,
                 )
             }
             Row(
@@ -819,17 +819,17 @@ private fun ImageViewDialog(img: Img, repoFull: String?, onDismiss: () -> Unit) 
             ) {
                 Icon(
                     Icons.Filled.Close, "关闭",
-                    tint = paper,
+                    tint = onOverlay,
                     modifier = Modifier.padding(8.dp).size(20.dp).clickable { onDismiss() },
                 )
                 androidx.compose.material3.Icon(
                     Icons.Filled.Download,
                     contentDescription = "保存",
-                    tint = if (saving) Color(0x99FFFFFF) else pop,
+                    tint = if (saving) onOverlayMuted else pop,
                     modifier = Modifier
                         .size(30.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(Color(0x33FFFFFF))
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(overlayControl)
                         .clickable(enabled = !saving) { saveImage() }
                         .padding(8.dp),
                 )
@@ -945,7 +945,7 @@ private fun MarkdownImage(
             failed && img.alt.isNotBlank() -> Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(9.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(mist)
                     .clickable { if (img.link != null) onLink(img.link) else { failed = false; retry += 1 } }
                     .padding(horizontal = 12.dp, vertical = 8.dp),

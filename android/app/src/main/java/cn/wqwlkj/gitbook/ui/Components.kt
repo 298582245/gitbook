@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.CircularProgressIndicator
@@ -25,8 +26,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
@@ -179,6 +183,39 @@ fun CommentCount(count: Int, modifier: Modifier = Modifier) {
         )
         Text("$count", fontSize = 12.sp, color = secondaryText)
     }
+}
+
+/** 图标 + 文字的动作（下载/外链等）：统一图标尺寸、间距与点击区域。 */
+@Composable
+fun IconAction(
+    icon: ImageVector,
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    color: Color = pop,
+    fontSize: TextUnit = 12.sp,
+    fontWeight: FontWeight? = null,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier.clickable(onClick = onClick),
+    ) {
+        Text(text, fontSize = fontSize, color = color, fontWeight = fontWeight)
+        Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
+    }
+}
+
+/** 跳转到 GitHub 等站外页面的文字动作，用线性图标代替「↗」。 */
+@Composable
+fun ExternalLink(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    color: Color = pop,
+    fontSize: TextUnit = 12.sp,
+) {
+    IconAction(Icons.Filled.OpenInNew, text, onClick, modifier, color, fontSize)
 }
 
 /** 错误提示 + 重试，对应 Swift 的 ErrorLine。 */

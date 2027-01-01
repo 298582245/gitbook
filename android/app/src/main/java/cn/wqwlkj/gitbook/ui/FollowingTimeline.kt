@@ -243,7 +243,7 @@ private fun AuthorStrip(data: cn.wqwlkj.gitbook.data.LibraryData, onPush: (Route
                         Picture(author.avatar, Modifier.fillMaxSize(), limit = 160)
                     }
                     Text(
-                        author.login, fontSize = 10.sp, color = secondaryText,
+                        author.login, fontSize = 11.sp, color = secondaryText,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }

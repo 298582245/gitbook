@@ -18,6 +18,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -99,16 +102,23 @@ fun Discussion(project: Project, onPush: (Route) -> Unit, openWeb: (String) -> U
             Text("项目讨论", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text("GitHub Issues", fontSize = 12.sp, color = secondaryText)
             if (hasIssues) {
-                Text(
-                    "更多 ›", fontSize = 12.sp, color = pop,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.clickable { onPush(Route.IssuesHub(project)) },
-                )
+                ) {
+                    Text("更多", fontSize = 12.sp, color = pop)
+                    Icon(Icons.Filled.ChevronRight, null, tint = pop, modifier = Modifier.size(14.dp))
+                }
             }
             Spacer(Modifier.weight(1f))
             if (hasIssues) {
-                Text(
-                    "↻", fontSize = 17.sp, color = secondaryText,
-                    modifier = Modifier.clickable(enabled = !loading) { revision += 1 },
+                Icon(
+                    Icons.Filled.Refresh,
+                    contentDescription = "刷新",
+                    tint = secondaryText,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clickable(enabled = !loading) { revision += 1 },
                 )
             }
         }
@@ -413,7 +423,12 @@ fun IssuesHubScreen(project: Project, onBack: () -> Unit, onPush: (Route) -> Uni
                                 ) {
                                     Text(pr.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 3)
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("⇄", fontSize = 12.sp, color = pr.statusColor)
+                                        Icon(
+                                            Icons.Filled.SwapHoriz,
+                                            contentDescription = "Pull Request",
+                                            tint = pr.statusColor,
+                                            modifier = Modifier.size(14.dp),
+                                        )
                                         Text(
                                             buildString {
                                                 append("#${pr.number}  ·  ${pr.user?.login ?: "GitHub"}")
@@ -582,7 +597,12 @@ fun ThreadScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Text("⇄", fontSize = 13.sp, color = p.statusColor)
+                                Icon(
+                                    Icons.Filled.SwapHoriz,
+                                    contentDescription = "Pull Request",
+                                    tint = p.statusColor,
+                                    modifier = Modifier.size(16.dp),
+                                )
                                 Text(p.status, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.statusColor)
                                 Text(
                                     "${p.head?.ref ?: ""} → ${p.base?.ref ?: ""}",
@@ -635,8 +655,14 @@ fun ThreadScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(
+                                    Icons.Filled.SwapHoriz,
+                                    contentDescription = "Pull Request",
+                                    tint = if (x.state == "closed") pop else success,
+                                    modifier = Modifier.size(14.dp),
+                                )
                                 Text(
-                                    "⇄ #${x.number}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                    "#${x.number}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                                     color = if (x.state == "closed") pop else success,
                                 )
                                 Spacer(Modifier.weight(1f))
@@ -651,10 +677,7 @@ fun ThreadScreen(
                     }
                 }
                 item {
-                    Text(
-                        "在 GitHub 打开 ↗", fontSize = 12.sp, color = pop,
-                        modifier = Modifier.clickable { openWeb(live.htmlUrl) },
-                    )
+                    ExternalLink("在 GitHub 打开", onClick = { openWeb(live.htmlUrl) })
                 }
                 item { HorizontalDivider(color = hairline, thickness = 0.5.dp) }
                 item { Text("评论", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }

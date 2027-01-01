@@ -105,6 +105,36 @@ val scrim = Color(0xFF000000).copy(alpha = 0.46f)
 /** 无图卡片兜底也很少用到的色调（设置页色板预览沿用）。 */
 val toneBlue = Color(0xFF007AFF)
 
+/** 代码高亮配色（内容区固定配色，不随主题强调色变化）。 */
+val codeKeyword = Color(0xFFCF222E)
+val codeString = Color(0xFF0A3069)
+val codeComment = Color(0xFF6E7781)
+val codeNumber = Color(0xFF0550AE)
+/** 行内代码底色与代码块/补丁面板底色。 */
+val inlineCodeBg = Color(0x12000000)
+val codePanel = Color(0xFFF6F8FA)
+
+/** 补丁配色：新增绿、删除红、区块头蓝、上下文墨色。 */
+val diffAddBg = Color(0xFFE6FFEC)
+val diffAddFg = Color(0xFF22863A)
+val diffDelBg = Color(0xFFFFEEF0)
+val diffDelFg = Color(0xFFCB2431)
+val diffHunkBg = Color(0xFFDDF1FF)
+val diffHunkFg = Color(0xFF005CC5)
+val diffInk = Color(0xFF24292F)
+
+/** 图片查看器：纯黑遮罩底，其上白色图标与半透明控件底。 */
+val overlayBg = Color(0xFF000000)
+val onOverlay = Color(0xFFFFFFFF)
+val onOverlayMuted = Color(0x99FFFFFF)
+val overlayControl = Color(0x33FFFFFF)
+
+/** 自定义主题色的色相光谱（红→黄→绿→青→蓝→品红→红）。 */
+val hueSpectrum = listOf(
+    Color(0xFFFF0000), Color(0xFFFFFF00), Color(0xFF00FF00),
+    Color(0xFF00FFFF), Color(0xFF0000FF), Color(0xFFFF00FF), Color(0xFFFF0000),
+)
+
 /**
  * 相对时间显示：今天 → HH:mm；昨天 → 昨天 HH:mm；7 天内 → N天前 HH:mm；
  * 更早 → yyyy-MM-dd HH:mm。输入 GitHub ISO 时间（UTC），失败回退原样前 16 位。

@@ -18,6 +18,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -113,17 +116,20 @@ fun ReleasesScreen(
                                     )
                                 }
                                 if (release.prerelease) {
-                                    Spacer(Modifier.width(7.dp))
+                                    Spacer(Modifier.width(8.dp))
                                     Text(
-                                        "预发布", fontSize = 10.sp, color = pop, fontWeight = FontWeight.SemiBold,
+                                        "预发布", fontSize = 11.sp, color = pop, fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(5.dp))
+                                            .clip(RoundedCornerShape(4.dp))
                                             .background(pop.copy(alpha = 0.1f))
                                             .padding(horizontal = 4.dp, vertical = 2.dp),
                                     )
                                 }
                                 Spacer(Modifier.weight(1f))
-                                Text("›", fontSize = 16.sp, color = secondaryText)
+                                Icon(
+                                    Icons.Filled.ChevronRight, null,
+                                    tint = secondaryText, modifier = Modifier.size(18.dp),
+                                )
                             }
                             Text(
                                 buildString {
@@ -146,11 +152,10 @@ fun ReleasesScreen(
                 }
             }
         }
-        Text(
-            "在 GitHub 打开 ↗", fontSize = 12.sp, color = pop,
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .clickable { openWeb("${project.web}/releases") },
+        ExternalLink(
+            "在 GitHub 打开",
+            onClick = { openWeb("${project.web}/releases") },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
 }
@@ -212,7 +217,10 @@ fun ReleaseDetailScreen(
                         selected.ifEmpty { "—" },
                         fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     )
-                    if (releases.size > 1) Text("▾", fontSize = 10.sp, color = secondaryText)
+                    if (releases.size > 1) Icon(
+                        Icons.Filled.ExpandMore, null,
+                        tint = secondaryText, modifier = Modifier.size(16.dp),
+                    )
                 }
                 DropdownMenu(
                     expanded = menuOpen,
@@ -241,11 +249,10 @@ fun ReleaseDetailScreen(
                 }
             }
             Spacer(Modifier.weight(1f))
-            Text(
-                "⤓ 源码 ZIP", fontSize = 12.sp, color = pop,
-                modifier = Modifier.clickable {
-                    DownloadCenter.zip(project, release?.target ?: selected)
-                }.padding(horizontal = 8.dp),
+            IconAction(
+                Icons.Filled.Download, "源码 ZIP",
+                { DownloadCenter.zip(project, release?.target ?: selected) },
+                modifier = Modifier.padding(horizontal = 8.dp),
             )
         }
 
@@ -273,9 +280,9 @@ fun ReleaseDetailScreen(
                             if (release.prerelease) {
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    "预发布", fontSize = 10.sp, color = pop, fontWeight = FontWeight.SemiBold,
+                                    "预发布", fontSize = 11.sp, color = pop, fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(5.dp))
+                                        .clip(RoundedCornerShape(4.dp))
                                         .background(pop.copy(alpha = 0.1f))
                                         .padding(horizontal = 4.dp, vertical = 2.dp),
                                 )
@@ -296,9 +303,9 @@ fun ReleaseDetailScreen(
                         MarkdownBody(tbox.tr(body), onLink = withUserLinks(onPush, openWeb), repoFull = project.fullName)
                     }
                     item {
-                        Text(
-                            "在 GitHub 打开 ↗", fontSize = 12.sp, color = pop,
-                            modifier = Modifier.clickable { openWeb(release.htmlUrl ?: "${project.web}/releases") },
+                        ExternalLink(
+                            "在 GitHub 打开",
+                            onClick = { openWeb(release.htmlUrl ?: "${project.web}/releases") },
                         )
                     }
                     if (release.assets.isNotEmpty()) {
@@ -317,18 +324,19 @@ fun ReleaseDetailScreen(
                                         fontSize = 11.sp, color = secondaryText,
                                     )
                                 }
-                                Text(
-                                    "⤓ 下载", fontSize = 13.sp, color = pop, fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier
-                                        .clickable {
-                                            DownloadCenter.asset(project.fullName, project.name, asset.url, asset.name)
-                                            android.widget.Toast.makeText(
-                                                cn.wqwlkj.gitbook.data.App.context,
-                                                "已加入下载队列，可在「我的 → 下载」查看",
-                                                android.widget.Toast.LENGTH_SHORT,
-                                            ).show()
-                                        }
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                IconAction(
+                                    Icons.Filled.Download, "下载",
+                                    onClick = {
+                                        DownloadCenter.asset(project.fullName, project.name, asset.url, asset.name)
+                                        android.widget.Toast.makeText(
+                                            cn.wqwlkj.gitbook.data.App.context,
+                                            "已加入下载队列，可在「我的 → 下载」查看",
+                                            android.widget.Toast.LENGTH_SHORT,
+                                        ).show()
+                                    },
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                 )
                             }
                             HorizontalDivider(

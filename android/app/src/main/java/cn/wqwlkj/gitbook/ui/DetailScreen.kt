@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Language
@@ -319,7 +320,7 @@ fun DetailScreen(
                                 tint = if (starring == true) warning else secondaryText,
                                 modifier = Modifier.size(22.dp),
                             )
-                            Spacer(Modifier.width(7.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(repo.stargazersCount?.stars ?: "—", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         }
                         starError?.let {
@@ -337,11 +338,14 @@ fun DetailScreen(
                                 .background(mist)
                                 .clickable { onPush(Route.Repo(repo, "README")) }
                                 .padding(horizontal = 20.dp)
-                                .height(51.dp),
+                                .height(52.dp),
                         ) {
                             Text("阅读 README · 源码 · 动态", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.weight(1f))
-                            Text("›", fontSize = 18.sp, color = secondaryText)
+                            Icon(
+                                Icons.Filled.ChevronRight, null,
+                                tint = secondaryText, modifier = Modifier.size(18.dp),
+                            )
                         }
                         // Releases 胶囊（GitHub Star 行同款样式）
                         Row(
@@ -352,7 +356,7 @@ fun DetailScreen(
                                 .background(mist)
                                 .clickable { onPush(Route.Releases(repo)) }
                                 .padding(horizontal = 20.dp)
-                                .height(51.dp),
+                                .height(52.dp),
                         ) {
                             Text(
                                 buildString {
@@ -363,7 +367,10 @@ fun DetailScreen(
                                 fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                             )
                             Spacer(Modifier.weight(1f))
-                            Text("›", fontSize = 18.sp, color = secondaryText)
+                            Icon(
+                                Icons.Filled.ChevronRight, null,
+                                tint = secondaryText, modifier = Modifier.size(18.dp),
+                            )
                         }
                         if (failure != null) {
                             TextButton(onClick = { failure = null; scope.launch { refreshWork() } }) {
@@ -390,7 +397,7 @@ fun DetailScreen(
                     .background(mist)
                     .clickable { scope.launch { scroll.animateScrollTo(scroll.maxValue) } }
                     .padding(horizontal = 12.dp)
-                    .height(37.dp),
+                    .height(36.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text("参与讨论…", fontSize = 14.sp, color = secondaryText)

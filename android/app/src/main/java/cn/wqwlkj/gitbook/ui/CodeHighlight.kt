@@ -27,13 +27,10 @@ private val KEYWORDS = setOf(
     "and", "assert", "def", "del", "except", "lambda", "elif",
 )
 
-private val KEYWORD_STYLE = SpanStyle(color = androidx.compose.ui.graphics.Color(0xFFCF222E))
-private val STRING_STYLE = SpanStyle(color = androidx.compose.ui.graphics.Color(0xFF0A3069))
-private val COMMENT_STYLE = SpanStyle(
-    color = androidx.compose.ui.graphics.Color(0xFF6E7781),
-    fontStyle = FontStyle.Italic,
-)
-private val NUMBER_STYLE = SpanStyle(color = androidx.compose.ui.graphics.Color(0xFF0550AE))
+private val KEYWORD_STYLE = SpanStyle(color = codeKeyword)
+private val STRING_STYLE = SpanStyle(color = codeString)
+private val COMMENT_STYLE = SpanStyle(color = codeComment, fontStyle = FontStyle.Italic)
+private val NUMBER_STYLE = SpanStyle(color = codeNumber)
 
 /** 使用 # 行注释的扩展名。 */
 private val HASH_LANGS = setOf(

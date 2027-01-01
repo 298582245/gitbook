@@ -83,7 +83,7 @@ fun WatchListScreen(onBack: () -> Unit, onPush: (Route) -> Unit) {
                             }
                             Text(
                                 if (watch.number > 0) "议题" else "仓库",
-                                fontSize = 10.sp, color = secondaryText,
+                                fontSize = 11.sp, color = secondaryText,
                             )
                             Spacer(Modifier.size(10.dp))
                             Icon(

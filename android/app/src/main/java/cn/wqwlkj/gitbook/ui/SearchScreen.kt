@@ -28,8 +28,10 @@ import androidx.compose.material.icons.filled.ArrowOutward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -588,7 +590,10 @@ fun SearchScreen(initial: String, onBack: () -> Unit, onPush: (Route) -> Unit) {
                                 Text(user.login, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 Text("GitHub 用户", fontSize = 12.sp, color = secondaryText)
                             }
-                            Text("›", fontSize = 16.sp, color = secondaryText)
+                            Icon(
+                                Icons.Filled.ChevronRight, null,
+                                tint = secondaryText, modifier = Modifier.size(18.dp),
+                            )
                         }
                         HorizontalDivider(color = hairline, thickness = 0.5.dp)
                     }
@@ -711,7 +716,7 @@ private fun SuggestionRow(avatar: String, title: String, subtitle: String, onCli
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Box(
-            Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(mist),
+            Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(mist),
             contentAlignment = Alignment.Center,
         ) {
             Picture(avatar, Modifier.fillMaxSize(), limit = 100)
@@ -745,7 +750,10 @@ private fun FilterMenu(options: List<String>, selected: String, onSelect: (Strin
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             Text(selected, fontSize = 13.sp)
-            Text("▾", fontSize = 10.sp, color = secondaryText)
+            Icon(
+                Icons.Filled.ExpandMore, null,
+                tint = secondaryText, modifier = Modifier.size(16.dp),
+            )
         }
         DropdownMenu(
             expanded = open,

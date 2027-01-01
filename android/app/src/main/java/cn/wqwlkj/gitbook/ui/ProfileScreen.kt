@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Notifications
@@ -150,6 +151,6 @@ private fun MenuRow(row: ProfileRow, onClick: () -> Unit) {
         )
         Text(row.name, fontSize = 15.sp)
         Spacer(Modifier.weight(1f))
-        Text("›", fontSize = 18.sp, color = secondaryText)
+        Icon(Icons.Filled.ChevronRight, null, tint = secondaryText, modifier = Modifier.size(18.dp))
     }
 }

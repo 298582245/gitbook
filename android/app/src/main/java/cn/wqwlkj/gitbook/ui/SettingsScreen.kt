@@ -19,8 +19,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -372,17 +375,12 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
                     }
                     PaletteSlider(
                         "色相", hue, 0f..360f,
-                        Brush.horizontalGradient(
-                            listOf(
-                                Color(0xFFFF0000), Color(0xFFFFFF00), Color(0xFF00FF00),
-                                Color(0xFF00FFFF), Color(0xFF0000FF), Color(0xFFFF00FF), Color(0xFFFF0000),
-                            ),
-                        ),
+                        Brush.horizontalGradient(hueSpectrum),
                     ) { hue = it; syncDraftFromHsv() }
-                    PaletteSlider("饱和度", sat, 0f..1f, Brush.horizontalGradient(listOf(Color.White, pure))) {
+                    PaletteSlider("饱和度", sat, 0f..1f, Brush.horizontalGradient(listOf(paper, pure))) {
                         sat = it; syncDraftFromHsv()
                     }
-                    PaletteSlider("亮度", bri, 0f..1f, Brush.horizontalGradient(listOf(Color.Black, pure))) {
+                    PaletteSlider("亮度", bri, 0f..1f, Brush.horizontalGradient(listOf(overlayBg, pure))) {
                         bri = it; syncDraftFromHsv()
                     }
                     androidx.compose.material3.OutlinedTextField(
@@ -644,7 +642,10 @@ private fun SettingsRow(
             color = if (destructive) pop else ink,
         )
         Spacer(Modifier.weight(1f))
-        if (arrow) Text("›", fontSize = 18.sp, color = secondaryText)
+        if (arrow) Icon(
+            Icons.Filled.ChevronRight, null,
+            tint = secondaryText, modifier = Modifier.size(18.dp),
+        )
     }
 }
 
