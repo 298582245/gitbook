@@ -146,7 +146,7 @@ private fun MenuRow(row: ProfileRow, onClick: () -> Unit) {
     ) {
         Icon(
             row.icon, row.name,
-            tint = secondaryText,
+            tint = pop,
             modifier = Modifier.size(20.dp),
         )
         Text(row.name, fontSize = 15.sp)
