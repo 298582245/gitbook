@@ -63,27 +63,28 @@ fun NotificationsScreen(onBack: () -> Unit, onPush: (Route) -> Unit) {
                         Modifier.fillMaxWidth().clickable {
                             NotifyLog.markRead(entry.key)
                             val project = Project(fullName = entry.repoFull)
-                            onPush(
-                                when {
-                                    entry.number > 0 -> Route.Thread(
-                                        project,
-                                        Issue(
-                                            number = entry.number,
-                                            comments = 0,
-                                            title = entry.title,
-                                            body = null,
-                                            htmlUrl = "https://github.com/${entry.repoFull}/issues/${entry.number}",
-                                        ),
-                                    )
-                                    entry.tag.isNotEmpty() -> Route.ReleaseDetail(project, entry.tag)
-                                    entry.sha.isNotEmpty() -> Route.CommitDetail(project, entry.sha, entry.message)
-                                    entry.mode.isNotEmpty() -> {
-                                        RepoSession.modes[project.id] = entry.mode
-                                        Route.Repo(project, entry.mode)
-                                    }
-                                    else -> Route.Detail(project)
-                                },
-                            )
+                            val target = when {
+                                entry.number > 0 -> Route.Thread(
+                                    project,
+                                    Issue(
+                                        number = entry.number,
+                                        comments = 0,
+                                        title = entry.title,
+                                        body = null,
+                                        htmlUrl = "https://github.com/${entry.repoFull}/issues/${entry.number}",
+                                    ),
+                                )
+                                entry.tag.isNotEmpty() -> Route.ReleaseDetail(project, entry.tag)
+                                entry.sha.isNotEmpty() -> Route.CommitDetail(project, entry.sha, entry.message)
+                                entry.mode.isNotEmpty() -> {
+                                    RepoSession.modes[project.id] = entry.mode
+                                    Route.Repo(project, entry.mode)
+                                }
+                                else -> null
+                            }
+                            // 先垫一层仓库详情页，返回时先回到项目详情，与通知栏跳转保持一致
+                            onPush(Route.Detail(project))
+                            if (target != null) onPush(target)
                         }.padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
