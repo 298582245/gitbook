@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -33,10 +34,26 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** 通知记录列表滚动位置：进入详情再返回时保持原位置。 */
+private object NotifyScroll {
+    var index = 0
+    var offset = 0
+}
+
 /** 通知记录：后台推送过的通知留底列表，未读加粗红点，点击跳转对应仓库/议题并标已读。 */
 @Composable
 fun NotificationsScreen(onBack: () -> Unit, onPush: (Route) -> Unit) {
     val entries by NotifyLog.entries.collectAsState()
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState(
+        initialFirstVisibleItemIndex = NotifyScroll.index,
+        initialFirstVisibleItemScrollOffset = NotifyScroll.offset,
+    )
+    DisposableEffect(Unit) {
+        onDispose {
+            NotifyScroll.index = listState.firstVisibleItemIndex
+            NotifyScroll.offset = listState.firstVisibleItemScrollOffset
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(paper)) {
         TitleBar("通知记录", onBack = onBack, trailing = {
@@ -56,7 +73,10 @@ fun NotificationsScreen(onBack: () -> Unit, onPush: (Route) -> Unit) {
                 )
             }
         } else {
-            LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(bottom = 20.dp),
+            ) {
                 items(entries.size) { index ->
                     val entry = entries[index]
                     Column(
