@@ -230,10 +230,11 @@ private fun Shell() {
     }
 
     LaunchedEffect(App.launchTarget) {
-        // 通知栏点击跳转：先垫一层仓库详情页（返回时先回到仓库），再压对应内容页
+        // 通知栏点击跳转：先清掉旧页面栈，固定垫一层仓库详情页再压内容页，返回一次必回仓库详情
         val target = App.launchTarget ?: return@LaunchedEffect
         App.launchTarget = null
         val project = cn.wqwlkj.gitbook.data.Project(fullName = target.repoFull)
+        path.clear()
         path.add(Route.Detail(project))
         when {
             target.number > 0 -> path.add(
