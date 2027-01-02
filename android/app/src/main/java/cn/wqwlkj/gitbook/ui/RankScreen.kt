@@ -51,6 +51,8 @@ fun RankScreen(onOpen: (Project) -> Unit) {
     var trends by remember { mutableStateOf<List<Trend>>(emptyList()) }
     var known by remember { mutableStateOf<Map<String, Project>>(emptyMap()) }
     var offline by remember { mutableStateOf(false) }
+    /** 离线回落时用的是随包快照（而不是本地缓存）。 */
+    var bundled by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var latest by remember {
         mutableStateOf(FeedCache.get(FeedCache.KEY_RANK_LATEST)?.projects ?: emptyList())
@@ -93,13 +95,18 @@ fun RankScreen(onOpen: (Project) -> Unit) {
 
     suspend fun loadTrends() {
         val d = choice.take(1).toIntOrNull() ?: return
-        trends = Trend.snapshot(d)
+        val cached = FeedCache.getTrends(FeedCache.rankDaysKey(d))
+        trends = cached?.trends ?: Trend.snapshot(d)
+        bundled = cached == null
         offline = true
         loading = true
         try {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                trends = GitHub.shared.trend(d)
+                val live = GitHub.shared.trend(d)
+                trends = live
                 offline = false
+                bundled = false
+                FeedCache.putTrends(FeedCache.rankDaysKey(d), live)
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -110,15 +117,19 @@ fun RankScreen(onOpen: (Project) -> Unit) {
         if (!offline) enrichTrends(trends)
     }
 
-    /** 总榜实时化：ClickHouse 全量累计 WatchEvent 排序，失败回退随包快照。 */
+    /** 总榜实时化：ClickHouse 全量累计 WatchEvent 排序，失败优先用上次缓存，再回退随包快照。 */
     suspend fun loadTotal() {
+        val cached = FeedCache.getTrends(FeedCache.KEY_RANK_TOTAL)
+        trends = cached?.trends ?: emptyList()
+        bundled = false
         offline = true
-        trends = emptyList()
         loading = true
         try {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                trends = GitHub.shared.total()
+                val live = GitHub.shared.total()
+                trends = live
                 offline = false
+                FeedCache.putTrends(FeedCache.KEY_RANK_TOTAL, live)
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -137,7 +148,7 @@ fun RankScreen(onOpen: (Project) -> Unit) {
         }
     }
 
-    val trendMode = days != null || (choice == "总榜" && !offline)
+    val trendMode = days != null || (choice == "总榜" && trends.isNotEmpty())
     val fallback = if (choice == "总榜") Story.top else Story.projects.sortedByDescending { it.pushedAt ?: "" }
     val shown = if (choice == "最新" && latest.isNotEmpty()) latest else fallback
 
@@ -169,8 +180,11 @@ fun RankScreen(onOpen: (Project) -> Unit) {
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
-                            (if (offline) "缓存 · " else "") +
-                                (trends.firstOrNull()?.asof?.let { asofText(it) } ?: "") + " 东八区",
+                            (when {
+                                !offline -> ""
+                                bundled -> "随包快照 · "
+                                else -> "缓存 · "
+                            }) + (trends.firstOrNull()?.asof?.let { asofText(it) } ?: "") + " 东八区",
                             fontSize = 12.sp,
                             color = secondaryText,
                         )
@@ -191,7 +205,7 @@ fun RankScreen(onOpen: (Project) -> Unit) {
                 Column(Modifier.fillMaxSize()) {
                     Text(
                         when {
-                            choice == "总榜" -> "实时统计不可用 · 显示随包快照"
+                            choice == "总榜" -> if (loading) "正在获取实时榜单…" else "实时统计不可用 · 显示随包快照"
                             !latestOffline -> "热门项目 · 按最近更新排序"
                             latest.isNotEmpty() -> "热门项目 · 按最近更新排序（最近缓存）"
                             else -> "精选项目 · 按最近推送排序（缓存）"

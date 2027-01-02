@@ -228,7 +228,7 @@ fun PreferencesScreen(onBack: () -> Unit, onPush: (Route) -> Unit, openWeb: (Str
                         onCheckedChange = { value ->
                             Library.shared.edit { it.copy(autoFeedCache = value) }
                             if (value) {
-                                cn.wqwlkj.gitbook.data.FeedCacheWorker.ensure(appContext, force = true)
+                                cn.wqwlkj.gitbook.data.FeedCacheWorker.ensure(appContext)
                             } else {
                                 cn.wqwlkj.gitbook.data.FeedCacheWorker.cancel(appContext)
                             }
